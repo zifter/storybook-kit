@@ -1,0 +1,39 @@
+# Storybook Kit
+
+**From idea to illustrated story.**
+
+Storybook Kit is a Codex plugin for writing and illustrating short stories, personal memories, and books. Start with an idea or bring a manuscript. Keep the text, visual references, and criteria for each scene together so you can revise a scene without starting the book over.
+
+## Install
+
+```sh
+codex plugin marketplace add zifter/storybook-kit
+codex plugin add storybook-kit@storybook-kit
+```
+
+Open a new Codex session and select the `story-workflow` skill from Storybook Kit. For local development, run `codex plugin marketplace add .` from the checkout instead of adding the GitHub source.
+
+## Try it
+
+> Use Storybook Kit to write a four-spread picture book for a six-year-old. A tram conductor loses his last ticket on a rainy night. Draft the story and scene specs first. Then show me two visual treatments of the same scene before illustrating the book.
+
+You can also start with an existing chapter and ask for illustration placements while preserving its wording. Each skill can run independently.
+
+| Skill | Output |
+| --- | --- |
+| [Story workflow](plugins/storybook-kit/skills/story-workflow/SKILL.md) | Starts or resumes a project at the right stage. |
+| [Write](plugins/storybook-kit/skills/story-write/SKILL.md) | A manuscript and scene briefs anchored to the text. |
+| [Find references](plugins/storybook-kit/skills/story-references/SKILL.md) | A register of visual references, roles, and sources. |
+| [Build an art book](plugins/storybook-kit/skills/story-artbook/SKILL.md) | Character and location studies, a visual direction, and criteria for each scene. |
+| [Render](plugins/storybook-kit/skills/story-render/SKILL.md) | Illustration candidates with the inputs used to create each one. |
+| [Review](plugins/storybook-kit/skills/story-review/SKILL.md) | Checks against the scene brief, selected illustrations, and assembly when requested. |
+
+## How it works
+
+The manuscript and the art book give each scene a specification. For example, a yellow ticket is visible in the window frame on the first spread and blows outside on the second. The renderer uses the same character references for both. The review checks that each image shows the ticket at the right point in the action and preserves the conductor's recognizable features.
+
+If a selected reference changes, the recorded inputs show which scenes need review. The [project format](plugins/storybook-kit/skills/story-workflow/references/project.md) tracks the current manuscript, art book, and selected images in plain files.
+
+Storybook Kit uses the image generator available in the host session. Without one, it can still produce story drafts, scene specs, and prompts ready for rendering.
+
+The workflow draws on the scene and reference model developed for Pagecraft and on [storybook-generator](https://github.com/weaiw/storybook-generator-skill) and [draw-a-picturebook](https://github.com/unliftedq/skills/tree/main/skills/draw-a-picturebook).

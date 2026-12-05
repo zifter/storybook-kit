@@ -1,0 +1,20 @@
+{
+  "name": "storybook-kit",
+  "interface": {
+    "displayName": "Storybook Kit"
+  },
+  "plugins": [
+    {
+      "name": "storybook-kit",
+      "source": {
+        "source": "local",
+        "path": "./plugins/storybook-kit"
+      },
+      "policy": {
+        "installation": "AVAILABLE",
+        "authentication": "ON_INSTALL"
+      },
+      "category": "Productivity"
+    }
+  ]
+}
