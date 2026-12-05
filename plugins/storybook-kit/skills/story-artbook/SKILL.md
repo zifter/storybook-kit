@@ -7,7 +7,13 @@ description: Build an art book with visual studies and observable scene criteria
 
 Use the current manuscript, scenes, and [reference register](../story-workflow/references/project.md). If the visual direction is open, compare two or three treatments of the same scene with its action, character, and viewpoint held constant. If the style is specified, start with the needed studies. Use an available image tool to create the requested samples or flag which images still need rendering.
 
-Record the medium, palette, lighting, proportions, and room for variation. Show recognizable features and relevant states of recurring characters, places, or props. A trial spread can show how the style, framing, and text space work together.
+## Make the direction visible
+
+Put the actual images in a board or art-book view with short captions. Use linked external references when they can be opened and credited. Explain what to take from each one, such as large background shapes or one sharp accent around the story prop.
+
+Show at least one representative scene study before a full series. If the story mixes substantially different lighting or settings, add a second study that tests that difference. For style options on the same scene, hold the characters, story action and framing constant so the viewer can compare the medium and visual treatment. Show the options together at the same scale.
+
+Judge the study at reading size and thumbnail size. Record the medium, palette, proportions, lighting, and room for variation. Specify where detail belongs, which areas stay quiet, and which recurring props or silhouettes must stay recognizable. Point to a specific approved image and version when handing off. Present the board for approval when the user retained the choice. If visuals are unavailable, label it a text-only draft.
 
 For each scene, identify the visible subjects and their states, the exact reference versions, the action and details a reader must see, any reveal to hold back, the format, and any area needed for text. Express requirements as observable criteria. For example, a scene viewed in profile can require a brass-buttoned cap and a rust-red scarf.
 

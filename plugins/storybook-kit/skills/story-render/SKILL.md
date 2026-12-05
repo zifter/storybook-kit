@@ -5,7 +5,7 @@ description: Render story illustrations from scene specs and an art book. Use fo
 
 # Render illustrations
 
-Check that the scene's quote matches the manuscript version, necessary references are readable and identified by version, and the image tool supports the required format and inputs. Check the agreed limit before spending on paid generation. A readiness request ends with the findings and any missing inputs.
+Check that the scene's quote matches the manuscript version, necessary references are readable and identified by version, and the image tool supports the required format and inputs. Check the agreed limit before spending on paid generation. For a full series, use the visual board and representative study selected at the art-book stage. A readiness request ends with the findings and any missing inputs.
 
 For each candidate, record the framing, exact prompt, available model settings, and specific input versions in the [attempt directory](../story-workflow/references/project.md). Send the relevant images as references. For multiple requested candidates, use distinct compositions with separate prompts and calls. Reserve space for separately typeset text when specified.
 

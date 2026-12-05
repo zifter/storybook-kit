@@ -13,6 +13,6 @@ Use the [project format](references/project.md). Choose a project directory if t
 4. [Render](../story-render/SKILL.md) to generate candidates with recorded inputs.
 5. [Review](../story-review/SKILL.md) to check candidates, track open issues, and assemble a book if requested.
 
-Read each stage's instructions before performing it. Before final rendering, each scene needs a usable text anchor, scene brief, and any art-book references it relies on. Show options and wait when the user has reserved a creative or acceptance decision. Otherwise choose within their brief and keep moving.
+Read each stage's instructions before performing it. Before rendering the full series, review the art book’s visual board and representative study. Record the chosen direction and study version. Show the board and wait when the user has reserved that choice. Otherwise choose within the brief and keep moving. Each scene still needs a usable text anchor and its specific visual references.
 
 For revisions, find scenes linked to the changed input and mark uncertain matches for review. Keep the current accepted frame in the book while evaluating its replacement.

@@ -30,6 +30,18 @@ You can also start with an existing chapter and ask for illustration placements 
 
 ## How it works
 
+Before rendering the series, review actual references and a representative scene study at reading size and as a thumbnail. In review, look at frames side by side in reading order to catch changes in faces, props, setting and visual density.
+
+A scene ID stays attached to the same moment when its place in the manuscript changes. For example, a new shot between S02 and S03 can be S12. Reading order is recorded separately.
+
+For an offline HTML edition with `data-scene` figures, run the review tool with the intended scene order and an optional contact-sheet output:
+
+```sh
+python3 plugins/storybook-kit/skills/story-review/scripts/review_html.py book.html \
+  --order S01 S02 S12 S03 --contact-sheet contact-sheet.html
+```
+
+
 The manuscript and the art book give each scene a specification. For example, a yellow ticket is visible in the window frame on the first spread and blows outside on the second. The renderer uses the same character references for both. The review checks that each image shows the ticket at the right point in the action and preserves the conductor's recognizable features.
 
 If a selected reference changes, the recorded inputs show which scenes need review. The [project format](plugins/storybook-kit/skills/story-workflow/references/project.md) tracks the current manuscript, art book, and selected images in plain files.
