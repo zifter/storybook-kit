@@ -7,7 +7,7 @@ description: Run or resume a spec-driven illustrated story project, including a 
 
 Use the [project format](references/project.md). Start each new book in `library/<book-id>/` under the selected workspace, unless the user supplies a project directory. Create `project.json` immediately and report the path. Store the manuscript, art book, references, scene specs, attempts, and exports inside that book folder. Keep the manifest’s artifact links current as files appear. On resumption, read the current files and identify the next stage. Work in the reader's language and stop at the scope requested.
 
-1. [Write](../story-write/SKILL.md) to produce the manuscript, anchor scenes, and register the characters when the text is ready.
+1. [Write](../story-write/SKILL.md) to produce the manuscript, anchor scenes, and register the characters and link their states throughout the manuscript when the text is ready.
 2. [Find references](../story-references/SKILL.md) for the visual direction and the characters in the register.
 3. [Build an art book](../story-artbook/SKILL.md) to establish visual examples, subject states, and scene criteria.
 4. [Render](../story-render/SKILL.md) to generate candidates with recorded inputs.

@@ -13,6 +13,6 @@ For a personal memory, find a recognizable detail that affects what happens. Pre
 
 For an existing manuscript, preserve its wording and order of reveals unless adaptation was requested. Cite the author and edition when selecting a source. Ask for an excerpt if the specific edition matters and it is unavailable.
 
-Once the manuscript is ready, build the [character register](../story-workflow/references/characters.md) from the current text. Use character IDs and states in the scene briefs.
+Once the manuscript is ready, build the [character register](../story-workflow/references/characters.md) from the current text. Link character mentions to state cards throughout the working manuscript. Record the visible cast and their states for every scene in the register and scene briefs.
 
 Choose moments where the picture adds something the reader can see. For each scene, record the exact anchor and separate placement, a single visible action, what is already known, and any detail reserved for a later reveal. Check the physical continuity of the action and the page turn. Several scenes can share a paragraph. Assign a [stable scene ID](../story-workflow/references/project.md#scene-identity-and-reading-order) once and record order separately from the ID.
