@@ -48,6 +48,8 @@ python3 plugins/storybook-kit/skills/story-review/scripts/review_html.py book.ht
 
 The manuscript and the art book give each scene a specification. For example, a yellow ticket is visible in the window frame on the first spread and blows outside on the second. The renderer uses the same character references for both. The review checks that each image shows the ticket at the right point in the action and preserves the conductor's recognizable features.
 
+When the selected style changes, the [style dependency check](plugins/storybook-kit/skills/story-workflow/references/style-dependencies.md) lists affected visual assets by ID.
+
 If a selected reference changes, the recorded inputs show which scenes need review. The [project format](plugins/storybook-kit/skills/story-workflow/references/project.md) tracks the current manuscript, art book, and selected images in plain files.
 
 Storybook Kit uses the image generator available in the host session. Without one, it can still produce story drafts, scene specs, and prompts ready for rendering.

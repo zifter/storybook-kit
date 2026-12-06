@@ -14,6 +14,7 @@ the board using the actual project images.
     {
       "id": "paper",
       "kind": "style",
+      "revision": "v01",
       "title": "Cut paper",
       "image": "artbook/studies/paper.jpg",
       "caption": "Broad matte shapes and restrained edge shadows."
@@ -40,7 +41,8 @@ the board using the actual project images.
   the board. Preserve it across revisions for the same subject or option.
 - Image paths are relative to the project folder. Use JPEG, PNG or WebP. Caption and
   style are optional. A style link refers to a style card in the same board. In a
-  scene card, include the manuscript scene ID in the title.
+  scene card, include the manuscript scene ID in the title. For generated cards,
+  track the actual style revision in the [render inventory](style-dependencies.md).
 - Add a new board version when replacing a reviewed image or revising its visual
   direction. Preserve the prior board and recorded inputs. A draft can have no cards.
 - Omit `selected_style` while the choice is open. Write it only when the direction was
