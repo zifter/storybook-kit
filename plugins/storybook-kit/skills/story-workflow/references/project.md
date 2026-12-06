@@ -31,7 +31,7 @@ kebab-case ID for the folder name. The display title can change independently. C
 
 With only a title, start with an empty `artifacts` object. Add an entry when its file exists.
 Paths are relative to the book folder, use forward slashes, and must stay inside it.
-Keep the manifest pointed to the current edition of each library artifact. The viewer
+Keep the manifest pointed to the current edition of each library artifact. Storybook Studio
 recognizes `brief`, `manuscript`, `references`, `artbook`, `cover`, `preview`, and
 `contact_sheet`. The latter two refer to self-contained HTML. The manifest indexes
 the existing files, including Markdown for working material.

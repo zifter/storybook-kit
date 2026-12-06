@@ -31,7 +31,7 @@ You can also start with an existing chapter and ask for illustration placements 
 ## How it works
 
 The workflow creates `library/<book-id>/project.json` and keeps each book’s working files
-in that folder. Pagecraft’s Storybook Viewer can open the same `library/` directory and
+in that folder. Storybook Studio can open the same `library/` directory and
 list drafts alongside finished editions. See [library discovery](plugins/storybook-kit/skills/story-workflow/references/project.md#library-discovery).
 
 Before rendering the series, review actual references and a representative scene study at reading size and as a thumbnail. In review, look at frames side by side in reading order to catch changes in faces, props, setting and visual density.
