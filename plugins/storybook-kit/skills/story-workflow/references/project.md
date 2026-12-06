@@ -33,7 +33,8 @@ With only a title, start with an empty `artifacts` object. Add an entry when its
 Paths are relative to the book folder, use forward slashes, and must stay inside it.
 Keep the manifest pointed to the current edition of each library artifact. Storybook Studio
 recognizes `brief`, `manuscript`, `references`, `artbook`, `cover`, `preview`, and
-`contact_sheet`. The latter two refer to self-contained HTML. The manifest indexes
+`contact_sheet`. Preview and contact sheet refer to self-contained HTML. Use
+`artbook_board` for the [interactive art book board](artbook-board.md). The manifest indexes
 the existing files, including Markdown for working material.
 
 ## Scene identity and reading order
