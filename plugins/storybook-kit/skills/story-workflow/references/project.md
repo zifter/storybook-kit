@@ -37,6 +37,21 @@ recognizes `brief`, `manuscript`, `references`, `artbook`, `cover`, `preview`, a
 `artbook_board` for the [interactive art book board](artbook-board.md). The manifest indexes
 the existing files, including Markdown for working material.
 
+## Review and editing in Storybook Studio
+
+Studio saves book and material comments to `studio/comments.json`. Read it before
+revising a project. Each entry has `artifact` (the relative file that was reviewed),
+`scene` (a stable scene ID or null), `text`, `id`, and `created_at`. Treat a scene
+comment as feedback on that scene even if the user wrote it while viewing an
+edition or the contact sheet. Use `artbook/reviews/<version>.json` for selections
+and comments on art-book cards.
+
+Studio saves text edits as new files and updates the artifact pointer in
+`project.json`. Read the current pointer before editing or assembling. If the
+current text differs from the version used by a scene, recheck its exact anchor
+before rendering. The exported edition stays at the published snapshot until a
+new assembly is requested.
+
 ## Scene identity and reading order
 
 A scene ID identifies a particular story moment. It does not encode chapter, page number or reading position. Retain the same ID when the scene moves, its anchor changes, or a new candidate is selected. Keep existing IDs in published readers and bookmarks.
