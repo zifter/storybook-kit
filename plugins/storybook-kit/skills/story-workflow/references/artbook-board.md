@@ -23,7 +23,7 @@ the board using the actual project images.
       "id": "conductor",
       "kind": "character",
       "title": "The conductor",
-      "image": "artbook/studies/conductor.jpg",
+      "image": "artbook/characters/conductor/v01/reference.jpg",
       "style": "paper"
     },
     {
@@ -43,6 +43,8 @@ the board using the actual project images.
   style are optional. A style link refers to a style card in the same board. In a
   scene card, include the manuscript scene ID in the title. For generated cards,
   track the actual style revision in the [render inventory](style-dependencies.md).
+- A `character` card shows one named character with a dedicated image and stable ID.
+  Put group compositions and relative scale in a separate `scene` card.
 - Add a new board version when replacing a reviewed image or revising its visual
   direction. Preserve the prior board and recorded inputs. A draft can have no cards.
 - Omit `selected_style` while the choice is open. Write it only when the direction was
