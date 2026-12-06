@@ -13,6 +13,8 @@ codex plugin add storybook-kit@storybook-kit
 
 Open a new Codex session and select the `story-workflow` skill from Storybook Kit. For local development, run `codex plugin marketplace add .` from the checkout instead of adding the GitHub source.
 
+The local build and audit commands require Python 3.11 or newer.
+
 ## Try it
 
 > Use Storybook Kit to write a four-spread picture book for a six-year-old. A tram conductor loses his last ticket on a rainy night. Draft the story and scene specs first. Then show me two visual treatments of the same scene before illustrating the book.
@@ -55,3 +57,22 @@ If a selected reference changes, the recorded inputs show which scenes need revi
 Storybook Kit uses the image generator available in the host session. Without one, it can still produce story drafts, scene specs, and prompts ready for rendering.
 
 The workflow draws on the scene and reference model developed for Pagecraft and on [storybook-generator](https://github.com/weaiw/storybook-generator-skill) and [draw-a-picturebook](https://github.com/unliftedq/skills/tree/main/skills/draw-a-picturebook).
+
+## Verify a book
+
+Run the audit from the Kit checkout. It reports unresolved cast links, scene
+coverage, missing visual references and exact image copies.
+
+```sh
+python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py library/<book-id>
+```
+
+For scene-based manuscripts, create a new offline edition from the manifest's
+active manuscript and selected images:
+
+```sh
+python3 plugins/storybook-kit/skills/story-review/scripts/build_edition.py library/<book-id> \
+  --output library/<book-id>/index-v02.html
+```
+
+Run local regressions with `python3 -B -m unittest discover -s tests -v`.

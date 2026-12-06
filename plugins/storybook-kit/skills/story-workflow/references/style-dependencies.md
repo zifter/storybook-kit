@@ -58,9 +58,58 @@ or an additional view of an existing asset can share its render ID. Leave
 `style_used` inline in `selected` when their original attempt is unavailable.
 Source references and alternative style probes do not follow the current style.
 
+## Plan and record attempts
+
+Write `renders/plan.json` before calling the generator. Each job names the
+exact generator, prompt file, settings used and ordered input files. Use
+stable input IDs that identify the state, style or other source and record
+each input's role. Use the same asset ID as the render inventory.
+
+```json
+{
+  "schema_version": 1,
+  "jobs": [
+    {
+      "id": "s07",
+      "generator": "host-imagegen",
+      "prompt": "scenes/S07/prompt-v02.md",
+      "settings": {"format": "jpeg"},
+      "inputs": [
+        {"role": "character", "id": "jacques/blue-cloak", "path": "artbook/characters/jacques-cloak.jpg"}
+      ]
+    }
+  ]
+}
+```
+
+Run [plan_renders.py](../../story-render/scripts/plan_renders.py) on the book.
+It provides a fingerprint built from the provider, settings, prompt bytes,
+and each input's role, ID and SHA-256. A moved file with identical bytes can
+still match. Use the reported action:
+
+| Status | Action |
+| --- | --- |
+| `reuse` | Select the recorded result by path. |
+| `ready` | Start a new attempt after the budget check. |
+| `reconcile` | Check the outstanding provider request before submitting again. |
+| `retry_needed` | Inspect the recorded failure or unavailable result and check the remaining budget. |
+| `missing_input` | Supply the missing input before rendering. |
+
+Write one JSON receipt per attempt under `renders/<asset-id>/attempts/`.
+Record `schema_version: 1`, the reported `fingerprint`, the resolved hashed
+`inputs`, `prompt_sha256`, `settings`, `generator`, and `style_used`. Set
+`status` to `planned` before preparing a candidate and `requested` before
+sending it. Record the provider request ID when available, and resolve the
+same receipt to `succeeded`, `failed` or `unknown`. On success, store the
+`result` with its `path` and `sha256`. Point the render inventory's selected
+`attempt` to this receipt. Legacy style receipts remain usable for review but
+cannot prove that the same inputs were used.
+
 ## Reuse image files
 
-Save each generated image once, at its immutable project-relative path.
+Save each new generated image with [store_image.py](../../story-render/scripts/store_image.py)
+and use the returned project-relative path and hash. Identical images stored
+through this command resolve to the same file.
 When a selected candidate, art-book card, cover, or state card uses the same
 image, point to that same file. Before saving identical bytes under a new
 name, reuse the existing path and record the role or selection separately.

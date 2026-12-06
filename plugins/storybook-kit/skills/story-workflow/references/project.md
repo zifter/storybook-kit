@@ -60,7 +60,10 @@ new assembly is requested.
 
 ## Scene identity and reading order
 
-A scene ID identifies a particular story moment. It does not encode chapter, page number or reading position. Retain the same ID when the scene moves, its anchor changes, or a new candidate is selected. Keep existing IDs in published readers and bookmarks.
+A scene ID identifies a particular story moment. For a manuscript with scene IDs
+in its headings, use that order. For chapter-only layouts with a character
+register, set top-level `scene_order` in `project.json` from the editorial scene
+plan so the audit can independently check the register's coverage. It does not encode chapter, page number or reading position. Retain the same ID when the scene moves, its anchor changes, or a new candidate is selected. Keep existing IDs in published readers and bookmarks.
 
 For a new scene, pick the next unused ID in the project’s convention (for example `S12`). Inserting it between `S02` and `S03` changes the explicit reading order to `S02 → S12 → S03`. On a split, keep the old ID for the part that retains the original turning point and assign a fresh ID to the other part. Reserve retired IDs so a stale bookmark cannot jump to unrelated content. If no part clearly retains the old moment, retire the ID and allocate new ones.
 

@@ -23,4 +23,8 @@ For an offline HTML edition with scene-labelled figures, [review_html.py](script
 
 Show candidates and the review findings. Update the selected frame when the user accepts it or delegates that choice. Keep the current selection active while replacements are under review. Remove a resolved issue from the open list once the correction is accepted.
 
-If asked to assemble a book, use the requested edition. By default, keep the text separately typeset so it can be edited. Open the assembled result and check reading order, legibility, line breaks, margins, and page turns.
+To assemble a manuscript with `## S01 | Title | Image description` headings, run
+[build_edition.py](scripts/build_edition.py) with the project and a new `--output`
+path. It reads the current manuscript and selected scene images from the manifest
+and keeps prior exports available. For other manuscript layouts, use the
+book's builder and read the same active manuscript pointer. By default, keep the text separately typeset so it can be edited. Open the assembled result and check reading order, legibility, line breaks, margins, and page turns.
