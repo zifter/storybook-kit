@@ -7,6 +7,12 @@ description: Check illustrations against the manuscript, art book, and scene cri
 
 Open the images and compare their recorded inputs with the current versions in the [project files](../story-workflow/references/project.md). Record whether each required criterion passes, fails, or cannot be checked, with a specific observation. Look at action, subject state and appearance, key objects, composition, and any reserved text area.
 
+For a library book, run [audit_project.py](scripts/audit_project.py) with its
+project directory. Check unresolved character and state links, scenes lacking an
+interaction pass, and exact image copies before assembly. Review quoted
+interaction evidence against the actual action. The script reports working
+copies separately from image data embedded in HTML exports.
+
 ## Review the sequence
 
 Put the selected frames side by side in reading order, labelled with stable scene IDs. Open the sheet alongside the approved visual references. Compare the same subject across non-adjacent frames, and check neighbouring frames for repeated compositions, changes in costume or setting, visual clues, and reveals. Use full-size images for details hidden in a thumbnail. Record specific frame IDs and observations before selecting frames for assembly.

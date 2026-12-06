@@ -72,6 +72,23 @@ action or role, give them a character entry.
   Keep editorial links in the working manuscript. Use clean prose in the reader
   edition unless the user asks for an interactive cast there.
 
+## Record interactions as scene edges
+
+Use `visible` and `mentioned` for participation. For each scene, add
+`interactions` with the directed actions between distinct characters supported
+by the text. An empty array records that the scene was reviewed and has no
+such actions. Each edge has `from` and `to` objects with `character` and `state`
+IDs, a short action ID in `kind` (for example `helps`), and `evidence` with
+`paragraph`, `start`, and `exact` in the source manuscript. Choose the states
+at the action, which can differ from the selected illustration frame. Use
+reading order for repeated actions in the same scene. A graph may derive
+co-presence from participation independently.
+
+Character traits and state descriptions are authored in the register. Derive
+the Markdown cards and display captions from those fields. Preserve exact
+descriptions in immutable render inputs when needed to reproduce an older
+attempt.
+
 ## Identity and visual references
 
 - A character ID stays the same across aliases, disguises, transformations,

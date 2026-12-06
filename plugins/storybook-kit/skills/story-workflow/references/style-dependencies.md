@@ -58,6 +58,16 @@ or an additional view of an existing asset can share its render ID. Leave
 `style_used` inline in `selected` when their original attempt is unavailable.
 Source references and alternative style probes do not follow the current style.
 
+## Reuse image files
+
+Save each generated image once, at its immutable project-relative path.
+When a selected candidate, art-book card, cover, or state card uses the same
+image, point to that same file. Before saving identical bytes under a new
+name, reuse the existing path and record the role or selection separately.
+A changed crop, edit, or re-encoding is a separate image with its own inputs.
+Standalone HTML exports may embed images so they remain portable. Keep those
+export payloads out of the working render inventory.
+
 ## Plan regeneration
 
 Run [style_status.py](../../story-render/scripts/style_status.py) with the book
