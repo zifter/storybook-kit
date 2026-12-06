@@ -30,6 +30,10 @@ You can also start with an existing chapter and ask for illustration placements 
 
 ## How it works
 
+The workflow creates `library/<book-id>/project.json` and keeps each book’s working files
+in that folder. Pagecraft’s Storybook Viewer can open the same `library/` directory and
+list drafts alongside finished editions. See [library discovery](plugins/storybook-kit/skills/story-workflow/references/project.md#library-discovery).
+
 Before rendering the series, review actual references and a representative scene study at reading size and as a thumbnail. In review, look at frames side by side in reading order to catch changes in faces, props, setting and visual density.
 
 A scene ID stays attached to the same moment when its place in the manuscript changes. For example, a new shot between S02 and S03 can be S12. Reading order is recorded separately.

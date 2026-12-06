@@ -12,6 +12,30 @@ Use these paths relative to the story directory. If an existing project already 
 | `scenes/S01/attempts/v01/` | Input snapshot, framing, exact prompt, candidate image or job status, and review. Use one attempt per candidate. |
 | `review.md` | Selected frames, candidates awaiting acceptance, open issues, and scenes to recheck. |
 
+## Library discovery
+
+A library contains one folder per book, directly under `library/`. Use a stable lowercase
+kebab-case ID for the folder name. The display title can change independently. Create
+`project.json` before the first stage so the book is discoverable while it is a draft:
+
+```json
+{
+  "schema_version": 1,
+  "id": "last-ticket",
+  "title": "The Last Ticket",
+  "artifacts": {
+    "manuscript": "manuscript/v01.md"
+  }
+}
+```
+
+With only a title, start with an empty `artifacts` object. Add an entry when its file exists.
+Paths are relative to the book folder, use forward slashes, and must stay inside it.
+Keep the manifest pointed to the current edition of each library artifact. The viewer
+recognizes `brief`, `manuscript`, `references`, `artbook`, `cover`, `preview`, and
+`contact_sheet`. The latter two refer to self-contained HTML. The manifest indexes
+the existing files, including Markdown for working material.
+
 ## Scene identity and reading order
 
 A scene ID identifies a particular story moment. It does not encode chapter, page number or reading position. Retain the same ID when the scene moves, its anchor changes, or a new candidate is selected. Keep existing IDs in published readers and bookmarks.

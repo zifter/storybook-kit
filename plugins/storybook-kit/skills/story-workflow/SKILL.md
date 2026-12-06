@@ -5,7 +5,7 @@ description: Run or resume a spec-driven illustrated story project, including a 
 
 # Storybook Kit workflow
 
-Use the [project format](references/project.md). Choose a project directory if the user has not supplied one and report its path. On resumption, read the current files and identify the next stage. Work in the reader's language and stop at the scope requested.
+Use the [project format](references/project.md). Start each new book in `library/<book-id>/` under the selected workspace, unless the user supplies a project directory. Create `project.json` immediately and report the path. Store the manuscript, art book, references, scene specs, attempts, and exports inside that book folder. Keep the manifest’s artifact links current as files appear. On resumption, read the current files and identify the next stage. Work in the reader's language and stop at the scope requested.
 
 1. [Write](../story-write/SKILL.md) to produce the manuscript and anchor scenes.
 2. [Find references](../story-references/SKILL.md) for the visual direction and recurring subjects.
