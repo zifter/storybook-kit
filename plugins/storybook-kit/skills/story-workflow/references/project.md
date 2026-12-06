@@ -44,7 +44,11 @@ revising a project. Each entry has `artifact` (the relative file that was review
 `scene` (a stable scene ID or null), `text`, `id`, and `created_at`. Treat a scene
 comment as feedback on that scene even if the user wrote it while viewing an
 edition or the contact sheet. Use `artbook/reviews/<version>.json` for selections
-and comments on art-book cards.
+and comments on art-book cards. A text comment has an `anchor` with the
+one-based paragraph number, the exact quote, its zero-based Unicode code-point
+start within the paragraph, and up to 32 characters of prefix and suffix. Use
+the exact quote and context to locate the passage in the recorded artifact;
+recheck the match before applying feedback to another version.
 
 Studio saves text edits as new files and updates the artifact pointer in
 `project.json`. Read the current pointer before editing or assembling. If the
