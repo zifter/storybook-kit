@@ -1,0 +1,245 @@
+#!/usr/bin/env python3
+"""Run the ready jobs of a render plan through an image backend and record each attempt.
+
+Backends:
+  codex-cli  the Codex CLI's built-in image generation (`codex exec`), for hosts
+             without their own image tool, such as Claude Code
+  openai     the OpenAI Images API (needs OPENAI_API_KEY)
+  command    any local command; the template gets {prompt}, {output} and {inputs}
+
+The script never retries an attempt on its own: `reuse` jobs are skipped, and
+`retry_needed` or `reconcile` jobs run only with --retry.
+"""
+
+import argparse
+import base64
+import concurrent.futures
+import json
+import os
+import shlex
+import subprocess
+import tempfile
+import urllib.request
+import uuid
+from pathlib import Path
+
+from attempts import finish, open_receipt, plan, project_path, write
+
+SIZES = {"landscape": "1536x1024", "portrait": "1024x1536", "square": "1024x1024"}
+
+
+def codex_cli(root, job, prompt, inputs, output, timeout):
+    message = (
+        "Use your built-in image generation tool to create exactly ONE image that follows "
+        f"the brief below, then copy the generated image file to: {output}\n"
+        "Do not draw it with code and do not edit any other file. "
+        "The attached images are the references the brief lists, in the same order. "
+        "Reply only with the saved path.\n\n" + prompt
+    )
+    command = ["codex", "exec", "--skip-git-repo-check", "--sandbox", "workspace-write"]
+    command += ["-C", str(output.parent)]
+    if model := job["settings"].get("model"):
+        command += ["-m", model]
+    for path in inputs:
+        command += ["-i", str(path)]
+    command += ["--", message]
+    # Codex reads stdin when it is not a terminal: close it, or the call hangs.
+    done = subprocess.run(
+        command,
+        stdin=subprocess.DEVNULL,
+        capture_output=True,
+        text=True,
+        timeout=timeout,
+        check=False,
+    )
+    if done.returncode != 0 and not output.is_file():
+        raise RuntimeError(done.stderr[-2000:] or done.stdout[-2000:])
+
+
+def multipart(fields, files):
+    boundary = uuid.uuid4().hex
+    body = bytearray()
+    for name, value in fields.items():
+        body += f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"\r\n\r\n{value}\r\n'.encode()
+    for name, path in files:
+        body += (
+            f'--{boundary}\r\nContent-Disposition: form-data; name="{name}"; '
+            f'filename="{path.name}"\r\nContent-Type: image/{path.suffix.lstrip(".").replace("jpg", "jpeg")}\r\n\r\n'
+        ).encode()
+        body += path.read_bytes() + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    return bytes(body), f"multipart/form-data; boundary={boundary}"
+
+
+def openai_api(root, job, prompt, inputs, output, timeout):
+    key = os.environ.get("OPENAI_API_KEY")
+    if not key:
+        raise RuntimeError("OPENAI_API_KEY is not set")
+    settings = job["settings"]
+    aspect = settings.get("aspect", "landscape").split()[0]
+    fields = {
+        "model": settings.get("model", "gpt-image-1"),
+        "prompt": prompt,
+        "size": settings.get("size", SIZES.get(aspect, "1536x1024")),
+        "quality": settings.get("quality", "high"),
+        "n": "1",
+    }
+    headers = {"Authorization": f"Bearer {key}"}
+    if inputs:
+        body, kind = multipart(fields, [("image[]", path) for path in inputs])
+        url = "https://api.openai.com/v1/images/edits"
+    else:
+        body, kind = json.dumps(fields | {"n": 1}).encode(), "application/json"
+        url = "https://api.openai.com/v1/images/generations"
+    request = urllib.request.Request(
+        url, data=body, headers=headers | {"Content-Type": kind}
+    )
+    with urllib.request.urlopen(request, timeout=timeout) as response:
+        request_id = response.headers.get("x-request-id")
+        data = json.loads(response.read())
+    output.write_bytes(base64.b64decode(data["data"][0]["b64_json"]))
+    return request_id
+
+
+def command_backend(template):
+    def run(root, job, prompt, inputs, output, timeout):
+        prompt_file = output.with_suffix(".prompt.md")
+        prompt_file.write_text(prompt, encoding="utf-8")
+        args = []
+        for token in shlex.split(template):
+            if token == "{inputs}":
+                args += [str(path) for path in inputs]
+            else:
+                args.append(token.format(prompt=prompt_file, output=output, inputs=""))
+        done = subprocess.run(
+            args,
+            stdin=subprocess.DEVNULL,
+            capture_output=True,
+            text=True,
+            timeout=timeout,
+            check=False,
+        )
+        if done.returncode != 0:
+            raise RuntimeError(done.stderr[-2000:] or f"exit {done.returncode}")
+
+    return run
+
+
+def run_job(root, job, backend_name, backend, timeout):
+    path, receipt = open_receipt(root, job, backend_name)
+    prompt = project_path(root, job["prompt"]).read_text(encoding="utf-8")
+    inputs = [project_path(root, entry["path"]) for entry in job["inputs"]]
+    receipt["status"] = "requested"
+    receipt["requested_at"] = receipt["created_at"]
+    write(path, receipt)
+    with tempfile.TemporaryDirectory(prefix="storybook-render-") as folder:
+        output = Path(folder).resolve() / "output.png"
+        try:
+            request_id = backend(root, job, prompt, inputs, output, timeout)
+        except subprocess.TimeoutExpired as error:
+            image = output if output.is_file() else None
+            return path, finish(root, path, receipt, image, f"timeout: {error}")
+        except Exception as error:  # noqa: BLE001 - any backend failure is recorded
+            return path, finish(root, path, receipt, None, error)
+        return path, finish(
+            root, path, receipt, output, "no image was produced", request_id
+        )
+
+
+def main():
+    parser = argparse.ArgumentParser(
+        description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
+    )
+    parser.add_argument("project", type=Path)
+    parser.add_argument("--plan", default="renders/plan.json")
+    parser.add_argument(
+        "--backend", choices=["codex-cli", "openai", "command"], required=True
+    )
+    parser.add_argument("--command", help="command template for --backend command")
+    parser.add_argument(
+        "--limit", type=int, required=True, help="maximum number of new generations"
+    )
+    parser.add_argument("--jobs", type=int, default=4, help="parallel generations")
+    parser.add_argument(
+        "--timeout", type=int, default=900, help="seconds per generation"
+    )
+    parser.add_argument("--only", nargs="*", help="job IDs to run")
+    parser.add_argument(
+        "--retry", action="store_true", help="also run retry_needed and reconcile jobs"
+    )
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    root = args.project.resolve()
+    if args.backend == "command" and not args.command:
+        parser.error("--backend command needs --command")
+    backend = {
+        "codex-cli": codex_cli,
+        "openai": openai_api,
+        "command": command_backend(args.command or ""),
+    }[args.backend]
+    try:
+        report = plan(root, args.plan)
+        jobs = {
+            job["id"]: job
+            for job in json.loads(project_path(root, args.plan).read_text())["jobs"]
+        }
+    except (OSError, ValueError, KeyError, TypeError) as error:
+        parser.exit(1, f"Could not read the render plan: {error}\n")
+    runnable = {"ready"} | ({"retry_needed", "reconcile"} if args.retry else set())
+    selected = [
+        entry
+        for entry in report["jobs"]
+        if entry["status"] in runnable and (not args.only or entry["id"] in args.only)
+    ]
+    skipped = [
+        {"id": entry["id"], "status": entry["status"]}
+        for entry in report["jobs"]
+        if entry not in selected and (not args.only or entry["id"] in args.only)
+    ]
+    over_limit = [entry["id"] for entry in selected[args.limit :]]
+    selected = selected[: max(args.limit, 0)]
+    if args.dry_run:
+        print(
+            json.dumps(
+                {
+                    "would_run": [e["id"] for e in selected],
+                    "over_limit": over_limit,
+                    "skipped": skipped,
+                },
+                indent=2,
+            )
+        )
+        return
+    results = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=max(args.jobs, 1)) as pool:
+        futures = [
+            pool.submit(
+                run_job, root, jobs[entry["id"]], args.backend, backend, args.timeout
+            )
+            for entry in selected
+        ]
+        for future in concurrent.futures.as_completed(futures):
+            path, receipt = future.result()
+            results.append(
+                {
+                    "id": path.parent.parent.name,
+                    "receipt": path.relative_to(root).as_posix(),
+                    "status": receipt["status"],
+                    "image": receipt.get("result", {}).get("path"),
+                    "error": receipt.get("error"),
+                }
+            )
+    results.sort(key=lambda item: item["id"])
+    print(
+        json.dumps(
+            {"results": results, "over_limit": over_limit, "skipped": skipped},
+            indent=2,
+            ensure_ascii=False,
+        )
+    )
+    if any(item["status"] != "succeeded" for item in results):
+        raise SystemExit(1)
+
+
+if __name__ == "__main__":
+    main()

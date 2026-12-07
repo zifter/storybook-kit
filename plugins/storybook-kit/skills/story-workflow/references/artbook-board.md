@@ -1,0 +1,63 @@
+# Art book board and review
+
+The art book skill writes a versioned board in `artbook/board-<version>.json` and sets
+`project.json` → `artifacts.artbook_board` to that relative path. Keep the written
+art direction and guidelines linked as `artifacts.artbook`. Storybook Studio displays
+the board using the actual project images.
+
+```json
+{
+  "schema_version": 1,
+  "version": "v01",
+  "selected_style": "paper",
+  "items": [
+    {
+      "id": "paper",
+      "kind": "style",
+      "revision": "v01",
+      "title": "Cut paper",
+      "image": "artbook/studies/paper.jpg",
+      "caption": "Broad matte shapes and restrained edge shadows."
+    },
+    {
+      "id": "conductor",
+      "kind": "character",
+      "title": "The conductor",
+      "image": "artbook/characters/conductor/v01/reference.jpg",
+      "style": "paper"
+    },
+    {
+      "id": "s01",
+      "kind": "scene",
+      "title": "S01 · The last ticket",
+      "image": "artbook/studies/s01.jpg",
+      "style": "paper"
+    }
+  ]
+}
+```
+
+- A style card can carry `prompt`: the project-relative path of a text file with the
+  style description sent to the generator. The prompt composer requires it for the
+  selected style, together with the card's study `image`.
+- IDs and versions use lowercase letters, digits and hyphens. The ID is unique within
+  the board. Preserve it across revisions for the same subject or option.
+- Image paths are relative to the project folder. Use JPEG, PNG or WebP. Caption and
+  style are optional. A style link refers to a style card in the same board. In a
+  scene card, include the manuscript scene ID in the title. For generated cards,
+  track the actual style revision in the [render inventory](style-dependencies.md).
+- A `character` card shows one named character with a dedicated image and stable ID.
+  Link character cards from the [character register](characters.md). Put group
+  compositions and relative scale in a separate `scene` card.
+- Add a new board version when replacing a reviewed image or revising its visual
+  direction. Preserve the prior board and recorded inputs. A draft can have no cards.
+- Omit `selected_style` while the choice is open. Write it only when the direction was
+  already selected outside Studio.
+
+Studio writes the current choice and item comments to
+`artbook/reviews/<version>.json`, with `board_version`, `selected_style`, and
+`comments` (each with `id`, `item_id`, `text`, and `created_at`). Read that version’s
+review before revising the board or rendering. When present, its selection takes
+precedence over the board default. A comment describes the version it was made on.
+When making a new attempt, use relevant comments on the specific version as revision
+input and keep the previous image available. A style change does not trigger a render.

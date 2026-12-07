@@ -7,8 +7,47 @@ description: Check illustrations against the manuscript, art book, and scene cri
 
 Open the images and compare their recorded inputs with the current versions in the [project files](../story-workflow/references/project.md). Record whether each required criterion passes, fails, or cannot be checked, with a specific observation. Look at action, subject state and appearance, key objects, composition, and any reserved text area.
 
-Read the illustration sequence alongside the references. Check that recurring subjects remain recognizable, state changes happen at the right moment, and images preserve the order of reveals. When comparing candidates, check that they differ in meaningful ways. For a redraw, point to the exact candidate and what must change, then compare the result against the same criteria.
+For a library book, run [audit_project.py](scripts/audit_project.py) with its
+project directory. Check unresolved character and state links, scenes lacking an
+interaction pass, and exact image copies before assembly. Review quoted
+interaction evidence against the actual action. The script reports working
+copies separately from image data embedded in HTML exports.
+
+## Check each batch against its checks
+
+Each composed attempt has a `checks.json` with the scene's must-show items, the continuity constraints from the world register and the must-not-show items. After every batch, tile the new candidates with [contact_sheet.py](scripts/contact_sheet.py) `--candidates` and look at the sheet, then open full-size crops where a check needs detail. Record each check as pass, fail or cannot check with a short observation in `review.md`. Check in particular:
+
+- the background against the world register: buildings that should not exist yet or any more, a destroyed place drawn intact;
+- the time of day, including what windows and doorways show;
+- extra or duplicated characters, buildings and props;
+- each visible character's costume and state against the reference.
+
+A defect shared by several frames points at a missing constraint: fix the world register or the spec and recompose before regenerating.
+
+## Review the sequence
+
+Put the selected frames side by side in reading order, labelled with stable scene IDs. Open the sheet alongside the approved visual references. Compare the same subject across non-adjacent frames, and check neighbouring frames for repeated compositions, changes in costume or setting, visual clues, and reveals. Use full-size images for details hidden in a thumbnail. Record specific frame IDs and observations before selecting frames for assembly.
+
+When comparing candidates, check that they differ in meaningful ways. For a redraw, point to the exact candidate and what must change, then rerun the continuity check on frames that share the corrected prop, character or setting.
+
+For an offline HTML edition with scene-labelled figures, [review_html.py](scripts/review_html.py) checks the expected order, duplicate scene IDs, alt text and image presence and builds an optional contact sheet. Use an order taken from the manuscript anchors or editorial plan. If your export uses other markup, inspect equivalent structure in the renderer. The visual review still requires looking at the images.
 
 Show candidates and the review findings. Update the selected frame when the user accepts it or delegates that choice. Keep the current selection active while replacements are under review. Remove a resolved issue from the open list once the correction is accepted.
 
-If asked to assemble a book, use the requested edition. By default, keep the text separately typeset so it can be edited. Open the assembled result and check reading order, legibility, line breaks, margins, and page turns.
+To assemble a manuscript with `## S01 | Title | Image description` headings, run
+[build_edition.py](scripts/build_edition.py) with the project and a new `--output`
+path. It reads the current manuscript and selected scene images from the manifest
+and keeps prior exports available. For other manuscript layouts, use the
+book's builder and read the same active manuscript pointer. By default, keep the text separately typeset so it can be edited. Open the assembled result and look at it, not only at the build output: take a screenshot or open it in a browser and check reading order, legibility, line breaks, margins, and page turns.
+
+## Deliver a finished book in Storybook Studio
+
+When the requested deliverable is a finished book for Studio, run `audit_project.py <book-dir> --require-references` and check that `project.json` points to the current `preview`, `artbook_board`, and `characters` artifacts.
+
+If Studio is available, find the book from its library and open all three sections:
+
+- **Reading** opens the current edition with the complete text, working contents links when present, and the selected images in reading order.
+- **Art book** opens the visual board with the selected style, individual character studies, and representative scenes.
+- **Characters** opens the named register with individual cards. Open a character card and check that its reference image loads.
+
+Report any unfinished artifact or Studio check you could not perform. For illustration-only work, verify the gallery, selected images, and their project links within the requested scope.
