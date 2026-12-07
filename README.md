@@ -27,7 +27,8 @@ You can also start with an existing chapter and ask for illustration placements 
 | [Write](plugins/storybook-kit/skills/story-write/SKILL.md) | A manuscript and scene briefs anchored to the text. |
 | [Find references](plugins/storybook-kit/skills/story-references/SKILL.md) | A register of visual references, roles, and sources. |
 | [Build an art book](plugins/storybook-kit/skills/story-artbook/SKILL.md) | Character and location studies, a visual direction, and criteria for each scene. |
-| [Render](plugins/storybook-kit/skills/story-render/SKILL.md) | Illustration candidates with the inputs used to create each one. |
+| [Render](plugins/storybook-kit/skills/story-render/SKILL.md) | Prompts and render jobs composed from the registers, the spec and the selected style. |
+| [Generate images](plugins/storybook-kit/skills/story-imagegen/SKILL.md) | Images from the generator the current agent can reach (Codex, Codex CLI from Claude Code, OpenAI API, a custom command), with a receipt per call. |
 | [Review](plugins/storybook-kit/skills/story-review/SKILL.md) | Checks against the scene brief, selected illustrations, and assembly when requested. |
 
 ## How it works
@@ -54,7 +55,17 @@ When the selected style changes, the [style dependency check](plugins/storybook-
 
 If a selected reference changes, the recorded inputs show which scenes need review. The [project format](plugins/storybook-kit/skills/story-workflow/references/project.md) tracks the current manuscript, art book, and selected images in plain files.
 
-Storybook Kit uses the image generator available in the host session. Without one, it can still produce story drafts, scene specs, and prompts ready for rendering.
+Besides the characters, a [world register](plugins/storybook-kit/skills/story-workflow/references/world.md) tracks places, props and the time of day of every scene. The prompt composer turns it into explicit constraints, so a house that the wolf blew down in an earlier scene does not reappear intact in the background of a later one.
+
+Storybook Kit uses the image generator available in the host session. Codex uses its built-in tool. Claude Code and other agents without one can drive the Codex CLI, the OpenAI Images API or any local command through [generate.py](plugins/storybook-kit/skills/story-imagegen/SKILL.md). Without any generator, it still produces story drafts, scene specs, and prompts ready for rendering.
+
+```sh
+python3 plugins/storybook-kit/skills/story-render/scripts/compose_prompt.py library/<book-id>
+python3 plugins/storybook-kit/skills/story-imagegen/scripts/generate.py library/<book-id> \
+  --backend codex-cli --limit 12 --jobs 4
+python3 plugins/storybook-kit/skills/story-review/scripts/contact_sheet.py library/<book-id> \
+  --candidates --output review-sheet.jpg
+```
 
 The workflow draws on the scene and reference model developed for Pagecraft and on [storybook-generator](https://github.com/weaiw/storybook-generator-skill) and [draw-a-picturebook](https://github.com/unliftedq/skills/tree/main/skills/draw-a-picturebook).
 

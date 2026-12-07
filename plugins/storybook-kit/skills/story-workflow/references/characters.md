@@ -84,7 +84,9 @@ at the action, which can differ from the selected illustration frame. Use
 reading order for repeated actions in the same scene. A graph may derive
 co-presence from participation independently.
 
-Character traits and state descriptions are authored in the register. Derive
+Character traits and state descriptions are authored in the register. An
+optional `prompt` on a character or a state holds the same traits in the image
+generator's language; the prompt composer prefers it over `description`. Derive
 the Markdown cards and display captions from those fields. Preserve exact
 descriptions in immutable render inputs when needed to reproduce an older
 attempt.

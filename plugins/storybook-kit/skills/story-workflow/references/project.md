@@ -6,11 +6,13 @@ Use these paths relative to the story directory. If an existing project already 
 | --- | --- |
 | `story.md` | Goal, reader, language, format, current versions, and open questions. Record the agreed limit if using a paid generator. |
 | `manuscript/v01.md` | Manuscript snapshot. Preserve supplied wording and record its source in `story.md`. |
-| `scenes/S01/spec-v01.md` | Stable scene ID, manuscript version, paragraph and exact quote, placement, action, and visible criteria. |
+| `scenes/S01/spec-v01.md` | Stable scene ID, manuscript version, paragraph and exact quote, placement, action, and the `## Render brief`, `## Must show` and `## Must not show` sections read by the prompt composer. |
 | `characters/index.json` | [Character register](characters.md) with text anchors, stable IDs, states, and art-book links. |
+| `world/index.json` | [World register](world.md): places, props and conditions with states, and the time of day of every scene. |
 | `references/index.md` | References and candidates with IDs, source, role, subject or state, file version or stable URL, and current selection. Save usable local references here. |
 | `artbook/v01.md` | Visual direction, linked studies and images, subject states, and scene-to-reference mapping. |
-| `scenes/S01/attempts/v01/` | Input snapshot, framing, exact prompt, candidate image or job status, and review. Use one attempt per candidate. |
+| `scenes/S01/attempts/v01/` | Composed `prompt.md`, `checks.json` and `style.json` for one composition. |
+| `renders/plan.json`, `renders/<job>/attempts/v01.json` | Render jobs and one receipt per generator call with inputs, status and stored result. |
 | `review.md` | Selected frames, candidates awaiting acceptance, open issues, and scenes to recheck. |
 
 ## Library discovery
@@ -37,7 +39,7 @@ recognizes `brief`, `manuscript`, `references`, `artbook`, `cover`, `preview`, a
 `contact_sheet`. Preview and contact sheet refer to self-contained HTML. Use
 `artbook_board` for the [interactive art book board](artbook-board.md). The manifest indexes
 the existing files, including Markdown for working material. Use `characters` for
-the machine-readable register consumed by the skills.
+the machine-readable register consumed by the skills and `world` for the world register.
 
 ## Review and editing in Storybook Studio
 

@@ -37,6 +37,9 @@ the board using the actual project images.
 }
 ```
 
+- A style card can carry `prompt`: the project-relative path of a text file with the
+  style description sent to the generator. The prompt composer requires it for the
+  selected style, together with the card's study `image`.
 - IDs and versions use lowercase letters, digits and hyphens. The ID is unique within
   the board. Preserve it across revisions for the same subject or option.
 - Image paths are relative to the project folder. Use JPEG, PNG or WebP. Caption and

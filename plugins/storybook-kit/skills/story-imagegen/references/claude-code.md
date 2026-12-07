@@ -1,0 +1,53 @@
+# Generating images from Claude Code
+
+Claude Code has no image generator of its own. Choose the first backend that
+works on this machine, and say which one you used.
+
+## 1. Codex CLI (preferred when installed)
+
+Check once per session:
+
+```sh
+codex --version
+codex features list | grep image_generation    # must say: stable  true
+codex login status
+```
+
+Then run the plan:
+
+```sh
+python3 scripts/generate.py <book> --backend codex-cli --limit <n> --jobs 4 --dry-run
+python3 scripts/generate.py <book> --backend codex-cli --limit <n> --jobs 4
+```
+
+Run the real batch with Bash `run_in_background` and wait for the completion
+notice: four images take about five to ten minutes. Do not start a second copy of
+the same batch while one runs; check `renders/<job>/attempts/` first.
+
+Calling `codex exec` by hand instead of the script: close stdin
+(`< /dev/null`). With an open pipe, Codex waits for stdin and the call hangs
+without ever starting a session. Pass references with `-i <file>` and give an
+absolute output path in the message.
+
+## 2. OpenAI Images API
+
+With `OPENAI_API_KEY` in the environment:
+`python3 scripts/generate.py <book> --backend openai --limit <n>`. Settings in the
+job (`model`, `size`, `quality`) are passed through; reference images go to the
+edits endpoint. See [API and custom tools](api.md).
+
+## 3. An image MCP server
+
+If the session has an image-generation MCP tool (for example a Higgsfield or a
+Canva connector) and the user agreed to use it, call it with the prompt from
+`record_attempt.py --show`, attach the listed references if the tool accepts
+them, and record the file with `record_attempt.py --image`. If the tool cannot
+take reference images, say so: characters will drift, and the result needs a
+closer review.
+
+## Looking at results
+
+Do not open dozens of full PNG files one by one. Build a sheet first:
+`python3 ../story-review/scripts/contact_sheet.py <book> --candidates --output <scratch>/sheet.jpg`,
+read it, then open full-size crops only where a check needs detail (a small prop,
+eyes in the bushes, what a window shows).

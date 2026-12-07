@@ -6,10 +6,14 @@ import base64
 import hashlib
 import json
 import re
+import sys
 from collections import defaultdict
 from pathlib import Path
 
 from project_files import project_path, read_project
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "story-render/scripts"))
+import world_state
 
 RASTER = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
 EMBEDDED_IMAGE = re.compile(
@@ -231,6 +235,28 @@ def audit_graph(root, paths, planned_scenes=None):
     }
 
 
+def audit_world(root, project):
+    paths = project["artifacts"]
+    if "world" not in paths:
+        return {"status": "missing_register"}
+    world = artifact(root, paths, "world")
+    source = project_path(root, world["source_manuscript"]).read_text(encoding="utf-8")
+    paragraphs, paragraph_scenes = world_state.manuscript_paragraphs(source)
+    board = (
+        artifact(root, paths, "artbook_board")
+        if "artbook_board" in paths
+        else {"items": []}
+    )
+    items = {
+        item["id"]
+        for item in board["items"]
+        if project_path(root, item["image"]).is_file()
+    }
+    order = world_state.scene_order(project, source)
+    report, _ = world_state.audit(world, order, paragraphs, paragraph_scenes, items)
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="directory with project.json")
@@ -247,15 +273,20 @@ def main():
             "graph": audit_graph(
                 root, project["artifacts"], project.get("scene_order")
             ),
+            "world": audit_world(root, project),
             "images": audit_images(root),
         }
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Could not audit the project: {error}\n")
     print(json.dumps(report, indent=2, ensure_ascii=False))
     graph = report["graph"]
-    if graph.get("problems") or (
-        args.require_references
-        and (graph["status"] != "checked" or graph["visible_without_reference"])
+    if (
+        report["world"].get("problems")
+        or graph.get("problems")
+        or (
+            args.require_references
+            and (graph["status"] != "checked" or graph["visible_without_reference"])
+        )
     ):
         raise SystemExit(1)
 

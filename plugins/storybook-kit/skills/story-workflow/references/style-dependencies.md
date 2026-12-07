@@ -82,7 +82,9 @@ each input's role. Use the same asset ID as the render inventory.
 }
 ```
 
-Run [plan_renders.py](../../story-render/scripts/plan_renders.py) on the book.
+[compose_prompt.py](../../story-render/scripts/compose_prompt.py) writes these jobs
+from the project files and adds `style_used` and `checks` to each; those fields do not
+enter the fingerprint. Run [plan_renders.py](../../story-render/scripts/plan_renders.py) on the book.
 It provides a fingerprint built from the provider, settings, prompt bytes,
 and each input's role, ID and SHA-256. A moved file with identical bytes can
 still match. Use the reported action:
@@ -95,7 +97,8 @@ still match. Use the reported action:
 | `retry_needed` | Inspect the recorded failure or unavailable result and check the remaining budget. |
 | `missing_input` | Supply the missing input before rendering. |
 
-Write one JSON receipt per attempt under `renders/<asset-id>/attempts/`.
+Write one JSON receipt per attempt under `renders/<asset-id>/attempts/`;
+[generate.py and record_attempt.py](../../story-imagegen/SKILL.md) do this for you.
 Record `schema_version: 1`, the reported `fingerprint`, the resolved hashed
 `inputs`, `prompt_sha256`, `settings`, `generator`, and `style_used`. Set
 `status` to `planned` before preparing a candidate and `requested` before

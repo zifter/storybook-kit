@@ -69,7 +69,8 @@ def plan_job(root, job):
         attempt = read_object(project_path(root, path.relative_to(root).as_posix()))
         if attempt.get("schema_version") != 1:
             raise ValueError(f"Unsupported attempt schema: {path.name}")
-        if attempt["fingerprint"] != current["fingerprint"]:
+        # Legacy receipts without a fingerprint cannot prove their inputs.
+        if attempt.get("fingerprint") != current["fingerprint"]:
             continue
         state = attempt["status"]
         if state == "succeeded" and verify_result(root, attempt.get("result")):
