@@ -40,7 +40,14 @@ Show candidates and the review findings. Update the selected frame when the user
 To assemble a manuscript with `## S01 | Title | Image description` headings, run
 [build_edition.py](scripts/build_edition.py) with the project and a new `--output`
 path. It reads the current manuscript and selected scene images from the manifest
-and keeps prior exports available. For other manuscript layouts, use the
+and keeps prior exports available. For a website that loads and resizes images
+itself, such as Libra, add `--external-assets` and pass a new directory as
+`--output` (for example `editions/v03`). It writes `images/<SceneID>.<jpg|png|webp>`,
+an `index.html` reader with relative image links, and `edition.json`: `schema_version`,
+`id`, `title`, `credit`, `html`, and `scenes` in reading order, each with `id`,
+`heading`, `alt`, plain-text `paragraphs`, `image` (relative path or null) and pixel
+`width` and `height`. Point `artifacts.edition` at the current `edition.json`; leave
+`artifacts.preview` on the self-contained HTML. For other manuscript layouts, use the
 book's builder and read the same active manuscript pointer. By default, keep the text separately typeset so it can be edited. Open the assembled result and look at it, not only at the build output: take a screenshot or open it in a browser and check reading order, legibility, line breaks, margins, and page turns.
 
 ## Deliver a finished book in Storybook Studio

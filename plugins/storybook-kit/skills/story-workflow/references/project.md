@@ -57,7 +57,9 @@ Paths are relative to the book folder, use forward slashes, and must stay inside
 Keep the manifest pointed to the current edition of each library artifact. Storybook Studio
 recognizes `brief`, `manuscript`, `references`, `artbook`, `cover`, `preview`, and
 `contact_sheet`. Preview and contact sheet refer to self-contained HTML. Cover refers to
-a raster image (`.jpg`, `.jpeg`, `.png` or `.webp`) that catalogs can show and thumbnail. Use
+a raster image (`.jpg`, `.jpeg`, `.png` or `.webp`) that catalogs can show and thumbnail.
+Use `edition` for the `edition.json` of the current external-assets edition, a folder
+with separate image files built for websites by `build_edition.py --external-assets`. Use
 `artbook_board` for the [interactive art book board](artbook-board.md). The manifest indexes
 the existing files, including Markdown for working material. Use `characters` for
 the machine-readable register consumed by the skills and `world` for the world register.

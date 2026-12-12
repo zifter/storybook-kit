@@ -90,4 +90,14 @@ python3 plugins/storybook-kit/skills/story-review/scripts/build_edition.py libra
   --output library/<book-id>/index-v02.html
 ```
 
+For a website that loads images separately, build a folder instead. It contains
+`edition.json` (scene order, text, image paths and pixel sizes), `index.html` and
+`images/`:
+
+```sh
+python3 plugins/storybook-kit/skills/story-review/scripts/build_edition.py library/<book-id> \
+  --external-assets --output library/<book-id>/editions/v03
+```
+
 Run local regressions with `python3 -B -m unittest discover -s tests -v`.
+Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`.
