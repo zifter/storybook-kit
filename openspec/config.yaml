@@ -1,0 +1,24 @@
+schema: spec-driven
+
+context: |
+  Storybook Kit is a Codex plugin (plugins/storybook-kit) of agent skills plus
+  standalone Python 3.11+ scripts for writing and illustrating books.
+  Scripts use only the standard library (Pillow is optional, only for contact
+  sheets) and run from a Kit checkout against library/<book-id>/.
+  A book folder is the unit of storage; project.json is its manifest
+  (schema_version 1). Studio and other consumers, including the Libra
+  website (libra.zifter.dev), read the manifest and editions, so manifest
+  changes must stay backward compatible: books without new fields stay valid,
+  unknown top-level keys are ignored, schema_version is bumped only for
+  breaking changes.
+  All manifest paths are relative to the book folder, use forward slashes and
+  must stay inside it. Scripts never overwrite previous exports.
+  Skill and reference docs are written in English; agents work with users in
+  the reader's language.
+  Regressions: python3 -B -m unittest discover -s tests -v
+
+rules:
+  proposal:
+    - State what stays unchanged for existing books and consumers
+  tasks:
+    - Include documentation (SKILL.md / references) and regression tests
