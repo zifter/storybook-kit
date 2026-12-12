@@ -14,7 +14,10 @@ interaction evidence against the actual action. The script reports working
 copies separately from image data embedded in HTML exports. Its `catalog` section
 checks the format of the [catalog fields](../story-workflow/references/catalog.md)
 and the cover when they are present; add `--require-catalog` before publishing a
-book to a catalog such as Libra to also require all of them.
+book to a catalog such as Libra to also require all of them. Its `translations`
+section checks every language of a translated book: a valid, distinct language
+tag, a title, a manuscript with the primary scene IDs in the same order, the
+translation's own registers, and with `--require-catalog` its summary.
 
 ## Check each batch against its checks
 
@@ -47,7 +50,15 @@ an `index.html` reader with relative image links, and `edition.json`: `schema_ve
 `id`, `title`, `credit`, `html`, and `scenes` in reading order, each with `id`,
 `heading`, `alt`, plain-text `paragraphs`, `image` (relative path or null) and pixel
 `width` and `height`. Point `artifacts.edition` at the current `edition.json`; leave
-`artifacts.preview` on the self-contained HTML. For other manuscript layouts, use the
+`artifacts.preview` on the self-contained HTML. A book with
+[translations](../story-workflow/references/project.md#translations) gets every
+language in the same directory: the shared `images/`, `edition.json` and
+`index.html` for the primary language (with `language` and a `translations`
+list of `{language, edition}`), and `edition.<lang>.json` and `index.<lang>.html`
+per translation with the same fields and image paths. Point each translation's
+`edition` at its file. The build fails if a translation's scene IDs differ from
+the primary ones. For the self-contained HTML of a translation, add
+`--language <tag>`. For other manuscript layouts, use the
 book's builder and read the same active manuscript pointer. By default, keep the text separately typeset so it can be edited. Open the assembled result and look at it, not only at the build output: take a screenshot or open it in a browser and check reading order, legibility, line breaks, margins, and page turns.
 
 ## Deliver a finished book in Storybook Studio

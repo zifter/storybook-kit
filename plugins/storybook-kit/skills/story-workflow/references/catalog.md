@@ -13,6 +13,11 @@ publishing to check that all of them and a cover are present.
 | `language` | BCP 47 tag `language[-Script][-REGION][-variant]` in canonical case. | `"ru"`, `"en-GB"`, `"sr-Latn-RS"` |
 | `summary` | One plain-text paragraph of 1–3 sentences, at most 400 characters, in the book's language. No line breaks or Markdown. | `"Кондуктор теряет последний билет..."` |
 
+A book with [translations](project.md#translations) keeps the primary
+language's `language` and `summary` at the top level and gives every
+translation its own `language`, `title` and `summary`; `genre`, `age` and the
+cover are shared. `--require-catalog` checks the translations too.
+
 Catalogs also show `artifacts.cover`: a raster image inside the book folder with a
 `.jpg`, `.jpeg`, `.png` or `.webp` extension.
 

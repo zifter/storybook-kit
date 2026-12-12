@@ -81,6 +81,10 @@ python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py libra
 Before publishing a book to a catalog such as Libra, add `--require-catalog`. It requires
 the [catalog fields](plugins/storybook-kit/skills/story-workflow/references/catalog.md)
 `genre`, `age`, `language` and `summary` in `project.json` and a raster `cover`.
+A book read in several languages keeps one folder: the
+[translations](plugins/storybook-kit/skills/story-workflow/references/project.md#translations)
+list adds a title, summary and manuscript per language that share the same
+scenes and illustrations, and the audit checks every language.
 
 For scene-based manuscripts, create a new offline edition from the manifest's
 active manuscript and selected images:
@@ -98,6 +102,9 @@ For a website that loads images separately, build a folder instead. It contains
 python3 plugins/storybook-kit/skills/story-review/scripts/build_edition.py library/<book-id> \
   --external-assets --output library/<book-id>/editions/v03
 ```
+
+For a book with translations the same directory also gets `edition.<lang>.json` and
+`index.<lang>.html` per language, all pointing at the one `images/` folder.
 
 Run local regressions with `python3 -B -m unittest discover -s tests -v`.
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`.

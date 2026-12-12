@@ -64,6 +64,61 @@ with separate image files built for websites by `build_edition.py --external-ass
 the existing files, including Markdown for working material. Use `characters` for
 the machine-readable register consumed by the skills and `world` for the world register.
 
+## Translations
+
+One book can be read in several languages. The top-level `title`, `language`,
+`summary` and `artifacts` stay the primary language; each other language is an
+entry of the optional top-level `translations` list. A book without it is a
+single-language book, as before.
+
+```json
+{
+  "schema_version": 1,
+  "id": "last-ticket",
+  "title": "The Last Ticket",
+  "language": "en",
+  "summary": "A tram conductor loses his last ticket on a rainy night.",
+  "artifacts": {
+    "manuscript": "manuscript/v02.md",
+    "characters": "characters/index.json",
+    "edition": "editions/v03/edition.json"
+  },
+  "translations": [
+    {
+      "language": "ru",
+      "title": "Последний билет",
+      "summary": "Кондуктор теряет последний билет дождливой ночью.",
+      "translator": "Anna Petrova",
+      "source": "Translated for this edition",
+      "manuscript": "manuscript/v02.ru.md",
+      "characters": "characters/index.ru.json",
+      "edition": "editions/v03/edition.ru.json"
+    }
+  ]
+}
+```
+
+| Field | Required | Contents |
+| --- | --- | --- |
+| `language` | yes | BCP 47 tag in canonical case, different from the primary `language` and from every other translation. |
+| `title` | yes | Title in that language. |
+| `summary` | for catalogs | Same format as the top-level [summary](catalog.md), in that language. |
+| `manuscript` | yes | The translated manuscript. |
+| `translator`, `source` | no | Free text: who translated it and where the text comes from. Other free-form keys such as `author` are kept. |
+| `characters`, `world` | no | Registers whose anchors quote this translation's manuscript. |
+| `edition` | for websites | `edition.<lang>.json` of the current external-assets edition. |
+
+Scenes and illustrations are shared. A translation manuscript has the same
+`## S01 | Heading | Image description` headings with the same scene IDs in the
+same order as the primary manuscript; only the heading, the image description
+(alt text) and the paragraphs are translated. Keep translation files next to
+the primary ones with the language before the extension (`manuscript/v02.ru.md`,
+`characters/index.ru.json`, `scenes/S01/spec-v01.ru.md`) so relative character
+links in the manuscript keep working. Copy a register for a translation only to
+re-anchor it: characters, states and references stay those of the primary
+register. When a translation is added or its text changes, build a new
+external-assets edition and update every `edition` pointer.
+
 ## Review and editing in Storybook Studio
 
 Studio saves book and material comments to `studio/comments.json`. Read it before

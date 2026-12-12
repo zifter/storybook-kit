@@ -72,7 +72,7 @@ class ImageSizeTests(unittest.TestCase):
                 self.assertIsNone(build_edition.image_size(data, media))
 
 
-class ExternalEditionTests(unittest.TestCase):
+class EditionCase(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
         self.addCleanup(temporary.cleanup)
@@ -145,6 +145,9 @@ class ExternalEditionTests(unittest.TestCase):
             check=False,
         )
 
+
+
+class ExternalEditionTests(EditionCase):
     def test_writes_manifest_reader_and_image_files(self):
         output = self.root / "editions/v03"
         result = self.build(output)
@@ -260,6 +263,131 @@ class ExternalEditionTests(unittest.TestCase):
         )
         self.assertNotIn('data-scene="S02"', (output / "index.html").read_text())
         self.assertEqual(sorted(p.name for p in (output / "images").iterdir()), ["S01.jpg"])
+
+
+RU_MANUSCRIPT = (
+    "# Последний билет\nПеревод Б.\n\n"
+    "## S01 | Дождь | Кондуктор под дождём\n\n"
+    "[Кондуктор](../characters/c/default.md) теряет билет.\n\n"
+    "## S02 | Площадь | Билет над площадью\n\n"
+    "Ветер и билет.\n"
+)
+
+
+class TranslationEditionTests(EditionCase):
+    def setUp(self):
+        super().setUp()
+        project = json.loads((self.root / "project.json").read_text())
+        project["language"] = "en"
+        project["translations"] = [
+            {
+                "language": "ru",
+                "title": "Последний билет",
+                "summary": "Кондуктор теряет билет.",
+                "translator": "Б.",
+                "manuscript": "manuscript/v02.ru.md",
+            }
+        ]
+        self.project = project
+        self.write("project.json", project)
+        self.write("manuscript/v02.ru.md", RU_MANUSCRIPT)
+
+    def html(self, output, *flags):
+        return subprocess.run(
+            [
+                sys.executable,
+                "-B",
+                str(SKILLS / "story-review/scripts/build_edition.py"),
+                str(self.root),
+                "--output",
+                str(output),
+                *flags,
+            ],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_one_directory_with_every_language_and_shared_images(self):
+        output = self.root / "editions/v03"
+        result = self.build(output)
+        self.assertEqual(result.returncode, 0, result.stderr)
+        self.assertEqual(
+            sorted(path.relative_to(output).as_posix() for path in output.rglob("*")),
+            [
+                "edition.json",
+                "edition.ru.json",
+                "images",
+                "images/S01.jpg",
+                "images/S02.png",
+                "index.html",
+                "index.ru.html",
+            ],
+        )
+        primary = json.loads((output / "edition.json").read_text(encoding="utf-8"))
+        russian = json.loads((output / "edition.ru.json").read_text(encoding="utf-8"))
+        self.assertEqual(primary["language"], "en")
+        self.assertEqual(
+            primary["translations"], [{"language": "ru", "edition": "edition.ru.json"}]
+        )
+        self.assertEqual(
+            (russian["schema_version"], russian["id"], russian["language"]),
+            (1, "last-ticket", "ru"),
+        )
+        self.assertEqual(
+            (russian["title"], russian["credit"], russian["html"]),
+            ("Последний билет", "Перевод Б.", "index.ru.html"),
+        )
+        self.assertNotIn("translations", russian)
+        self.assertEqual(
+            [(s["id"], s["heading"], s["alt"], s["paragraphs"]) for s in russian["scenes"]],
+            [
+                ("S01", "Дождь", "Кондуктор под дождём", ["Кондуктор теряет билет."]),
+                ("S02", "Площадь", "Билет над площадью", ["Ветер и билет."]),
+            ],
+        )
+        strip = lambda scenes: [(s["image"], s["width"], s["height"]) for s in scenes]
+        self.assertEqual(strip(russian["scenes"]), strip(primary["scenes"]))
+        html = (output / "index.ru.html").read_text(encoding="utf-8")
+        self.assertIn('<img src="images/S01.jpg"', html)
+        self.assertIn("Ветер и билет.", html)
+        self.assertNotIn("characters/", html)
+
+    def test_translation_with_other_scenes_fails_without_output(self):
+        self.write("manuscript/v02.ru.md", RU_MANUSCRIPT.split("## S02")[0])
+        output = self.root / "editions/v03"
+        result = self.build(output)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("Translation ru", result.stderr)
+        self.assertFalse((self.root / "editions").exists())
+
+    def test_rejects_repeated_or_unsafe_language(self):
+        for language in ("en", "../x", None):
+            with self.subTest(language=language):
+                self.project["translations"][0]["language"] = language
+                self.write("project.json", self.project)
+                output = self.root / "editions/bad"
+                self.assertNotEqual(self.build(output).returncode, 0)
+                self.assertFalse(output.exists())
+
+    def test_html_edition_in_a_translation(self):
+        result = self.html(self.root / "index-ru.html", "--language", "ru")
+        self.assertEqual(result.returncode, 0, result.stderr)
+        html = (self.root / "index-ru.html").read_text(encoding="utf-8")
+        self.assertIn("Последний билет", html)
+        self.assertIn("Ветер и билет.", html)
+        self.assertEqual(html.count("data:image/"), 2)
+        primary = self.html(self.root / "index-en.html", "--language", "en")
+        self.assertEqual(primary.returncode, 0, primary.stderr)
+        self.assertIn("The Last Ticket", (self.root / "index-en.html").read_text())
+
+    def test_unknown_language_writes_nothing(self):
+        result = self.html(self.root / "index-de.html", "--language", "de")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / "index-de.html").exists())
+        result = self.build(self.root / "editions/v03", "--language", "ru")
+        self.assertNotEqual(result.returncode, 0)
+        self.assertFalse((self.root / "editions").exists())
 
 
 if __name__ == "__main__":
