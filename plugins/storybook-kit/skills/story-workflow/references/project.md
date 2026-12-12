@@ -32,11 +32,34 @@ kebab-case ID for the folder name. The display title can change independently. C
 }
 ```
 
+Add the optional [catalog fields](catalog.md) `genre`, `age`, `language` and `summary`
+at the top level when they are known. They keep `schema_version` 1; books without
+them stay valid:
+
+```json
+{
+  "schema_version": 1,
+  "id": "last-ticket",
+  "title": "The Last Ticket",
+  "genre": "adventure",
+  "age": "5-7",
+  "language": "en",
+  "summary": "A tram conductor loses his last ticket on a rainy night. He follows it across the city before the final stop.",
+  "artifacts": {
+    "manuscript": "manuscript/v01.md",
+    "cover": "illustrations/cover.jpg"
+  }
+}
+```
+
 With only a title, start with an empty `artifacts` object. Add an entry when its file exists.
 Paths are relative to the book folder, use forward slashes, and must stay inside it.
 Keep the manifest pointed to the current edition of each library artifact. Storybook Studio
 recognizes `brief`, `manuscript`, `references`, `artbook`, `cover`, `preview`, and
-`contact_sheet`. Preview and contact sheet refer to self-contained HTML. Use
+`contact_sheet`. Preview and contact sheet refer to self-contained HTML. Cover refers to
+a raster image (`.jpg`, `.jpeg`, `.png` or `.webp`) that catalogs can show and thumbnail.
+Use `edition` for the `edition.json` of the current external-assets edition, a folder
+with separate image files built for websites by `build_edition.py --external-assets`. Use
 `artbook_board` for the [interactive art book board](artbook-board.md). The manifest indexes
 the existing files, including Markdown for working material. Use `characters` for
 the machine-readable register consumed by the skills and `world` for the world register.

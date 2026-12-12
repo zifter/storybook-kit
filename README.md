@@ -72,11 +72,15 @@ The workflow draws on the scene and reference model developed for Pagecraft and 
 ## Verify a book
 
 Run the audit from the Kit checkout. It reports unresolved cast links, scene
-coverage, missing visual references and exact image copies.
+coverage, missing visual references, malformed catalog fields and exact image copies.
 
 ```sh
 python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py library/<book-id>
 ```
+
+Before publishing a book to a catalog such as Libra, add `--require-catalog`. It requires
+the [catalog fields](plugins/storybook-kit/skills/story-workflow/references/catalog.md)
+`genre`, `age`, `language` and `summary` in `project.json` and a raster `cover`.
 
 For scene-based manuscripts, create a new offline edition from the manifest's
 active manuscript and selected images:
@@ -86,4 +90,14 @@ python3 plugins/storybook-kit/skills/story-review/scripts/build_edition.py libra
   --output library/<book-id>/index-v02.html
 ```
 
+For a website that loads images separately, build a folder instead. It contains
+`edition.json` (scene order, text, image paths and pixel sizes), `index.html` and
+`images/`:
+
+```sh
+python3 plugins/storybook-kit/skills/story-review/scripts/build_edition.py library/<book-id> \
+  --external-assets --output library/<book-id>/editions/v03
+```
+
 Run local regressions with `python3 -B -m unittest discover -s tests -v`.
+Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`.
