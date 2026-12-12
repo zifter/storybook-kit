@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit a book's character links, interaction evidence, and exact image copies."""
+"""Audit a book's character links, interaction evidence, catalog fields, and exact image copies."""
 
 import argparse
 import base64
@@ -12,8 +12,19 @@ from pathlib import Path
 
 from project_files import project_path, read_project
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "story-render/scripts"))
+SKILLS = Path(__file__).resolve().parents[2]
+sys.path.insert(0, str(SKILLS / "story-render/scripts"))
 import world_state
+
+GENRES = SKILLS / "story-workflow/references/genres.json"
+CATALOG_FIELDS = ("genre", "age", "language", "summary")
+AGE = re.compile(r"(0|[1-9][0-9]?)(?:\+|-(0|[1-9][0-9]?))")
+LANGUAGE = re.compile(
+    r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?"
+    r"(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*"
+)
+SENTENCE_END = re.compile(r"[.!?\u2026]+[\"'\u00bb\u201d)\]]*(?=\s|$)")
+COVER_TYPES = {".jpeg", ".jpg", ".png", ".webp"}
 
 RASTER = {".avif", ".gif", ".jpeg", ".jpg", ".png", ".webp"}
 EMBEDDED_IMAGE = re.compile(
@@ -59,6 +70,86 @@ def audit_images(root):
         "extra_bytes": sum(item["extra_bytes"] for item in duplicates),
         "embedded_image_instances": sum(map(len, embeds.values())),
         "repeated_export_images": sum(len(set(paths)) > 1 for paths in embeds.values()),
+    }
+
+
+def genre_ids():
+    vocabulary = json.loads(GENRES.read_text(encoding="utf-8"))
+    return {genre["id"] for genre in vocabulary["genres"]}
+
+
+def catalog_problem(field, value):
+    if not isinstance(value, str):
+        return f"{field} must be a string"
+    if field == "genre":
+        if value not in genre_ids():
+            return f"genre {value!r} is not in the genre vocabulary"
+    elif field == "age":
+        match = AGE.fullmatch(value)
+        if not match or int(match[1]) > 18 or (
+            match[2] is not None and not int(match[1]) < int(match[2]) <= 18
+        ):
+            return f"age {value!r} must be 'N+' or 'N-M' with 0 <= N < M <= 18"
+    elif field == "language":
+        if not LANGUAGE.fullmatch(value):
+            return (
+                f"language {value!r} must be a BCP 47 tag in canonical case, "
+                "such as 'ru', 'en-GB' or 'sr-Latn-RS'"
+            )
+    elif field == "summary":
+        text = value.strip()
+        ends = [match.end() for match in SENTENCE_END.finditer(text)]
+        sentences = len(ends) + (bool(text) and (not ends or ends[-1] < len(text)))
+        if not text or "\n" in value or "\r" in value:
+            return "summary must be one nonempty paragraph"
+        if len(text) > 400:
+            return f"summary has {len(text)} characters; the limit is 400"
+        if sentences > 3:
+            return f"summary has {sentences} sentences; the limit is 3"
+    return None
+
+
+def cover_problem(root, cover):
+    if not isinstance(cover, str):
+        return "artifacts.cover must be a path"
+    try:
+        path = project_path(root, cover)
+    except ValueError as error:
+        return f"artifacts.cover: {error}"
+    if path.suffix.lower() not in COVER_TYPES:
+        return f"artifacts.cover {cover!r} must be a .jpg, .png or .webp image"
+    if not path.is_file():
+        return f"artifacts.cover {cover!r} does not exist"
+    return None
+
+
+def audit_catalog(root, project, required=False):
+    present = [field for field in CATALOG_FIELDS if field in project]
+    problems = []
+    missing = []
+    for field in CATALOG_FIELDS:
+        if field not in project:
+            missing.append(field)
+        elif problem := catalog_problem(field, project[field]):
+            problems.append(problem)
+    cover = project["artifacts"].get("cover")
+    if cover is None:
+        missing.append("cover")
+    elif problem := cover_problem(root, cover):
+        problems.append(problem)
+    if required:
+        problems.extend(f"missing catalog field: {field}" for field in missing)
+    return {
+        "status": "invalid"
+        if problems
+        else "missing"
+        if not present
+        else "partial"
+        if len(present) < len(CATALOG_FIELDS)
+        else "checked",
+        "fields": present,
+        "missing": missing,
+        "problems": problems,
     }
 
 
@@ -265,6 +356,11 @@ def main():
         action="store_true",
         help="fail unless the graph was checked and every visible state has a reference",
     )
+    parser.add_argument(
+        "--require-catalog",
+        action="store_true",
+        help="fail unless genre, age, language, summary and a raster cover are present",
+    )
     args = parser.parse_args()
     root = args.project.resolve()
     try:
@@ -274,6 +370,7 @@ def main():
                 root, project["artifacts"], project.get("scene_order")
             ),
             "world": audit_world(root, project),
+            "catalog": audit_catalog(root, project, args.require_catalog),
             "images": audit_images(root),
         }
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -282,6 +379,7 @@ def main():
     graph = report["graph"]
     if (
         report["world"].get("problems")
+        or report["catalog"]["problems"]
         or graph.get("problems")
         or (
             args.require_references

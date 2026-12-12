@@ -3,6 +3,7 @@
 import base64
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import tempfile
@@ -98,6 +99,125 @@ class WorkflowTests(unittest.TestCase):
         refusal = self.cli("story-review", "build_edition.py", "--output", str(old))
         self.assertNotEqual(refusal.returncode, 0)
         self.assertEqual(old.read_text(), "Previously published")
+
+    def catalog(self, **fields):
+        project = {
+            "schema_version": 1,
+            "id": "test",
+            "title": "Book",
+            "artifacts": {},
+        }
+        project.update(fields)
+        self.write("project.json", project)
+        return self.cli("story-review", "audit_project.py")
+
+    def test_book_without_catalog_fields_stays_valid(self):
+        result = self.catalog()
+        self.assertEqual(result.returncode, 0, result.stderr)
+        catalog = json.loads(result.stdout)["catalog"]
+        self.assertEqual(catalog["status"], "missing")
+        self.assertEqual(catalog["problems"], [])
+
+    def test_documented_example_manifest_passes_catalog_audit(self):
+        text = (SKILLS / "story-workflow/references/project.md").read_text()
+        example = next(
+            json.loads(block)
+            for block in re.findall(r"```json\n(.*?)```", text, re.DOTALL)
+            if '"genre"' in block
+        )
+        self.write("project.json", example)
+        self.write(example["artifacts"]["cover"], b"\xff\xd8cover\xff\xd9")
+        self.write(example["artifacts"]["manuscript"], "# Story")
+        result = self.cli("story-review", "audit_project.py", "--require-catalog")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)["catalog"]["status"], "checked")
+
+    def test_valid_catalog_values(self):
+        for age in ("3+", "0+", "6-9", "12-18"):
+            for language in ("ru", "en-GB", "sr-Latn-RS", "es-419", "de-CH-1996"):
+                with self.subTest(age=age, language=language):
+                    result = self.catalog(
+                        genre="fairy-tale",
+                        age=age,
+                        language=language,
+                        summary="Кондуктор теряет билет. Он ищет его всю ночь!",
+                    )
+                    self.assertEqual(result.returncode, 0, result.stdout)
+                    self.assertEqual(
+                        json.loads(result.stdout)["catalog"]["status"], "checked"
+                    )
+
+    def test_malformed_catalog_values_fail_the_audit(self):
+        cases = {
+            "genre": ["fairytale", "Fairy-tale", ["fairy-tale"]],
+            "age": ["6", "9-6", "6\u20139", "21+", "06+", 6, "6-6", "3-19"],
+            "language": ["russian", "en_GB", "EN-gb", "en-gb", "", "ru-"],
+            "summary": [
+                "",
+                "   ",
+                "One. Two. Three. Four.",
+                "One. Two. Three. Four without a stop",
+                "Line one.\nLine two.",
+                "x" * 401,
+                None,
+            ],
+        }
+        for field, values in cases.items():
+            for value in values:
+                with self.subTest(field=field, value=value):
+                    result = self.catalog(**{field: value})
+                    self.assertEqual(result.returncode, 1, result.stderr)
+                    catalog = json.loads(result.stdout)["catalog"]
+                    self.assertEqual(catalog["status"], "invalid")
+                    self.assertEqual(len(catalog["problems"]), 1, catalog)
+
+    def test_summary_sentence_count_handles_closing_quotes(self):
+        result = self.catalog(summary="«Где билет?» Он ищет. «Вот он!»")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_cover_must_be_an_existing_raster_inside_the_book(self):
+        self.write("cover.html", "<p>cover</p>")
+        for cover in ("cover.html", "missing.jpg", "../outside.jpg", 3):
+            with self.subTest(cover=cover):
+                result = self.catalog(artifacts={"cover": cover})
+                self.assertEqual(result.returncode, 1, result.stderr)
+                self.assertIn(
+                    "cover", json.loads(result.stdout)["catalog"]["problems"][0]
+                )
+        self.write("art/cover.WEBP", b"RIFF")
+        result = self.catalog(artifacts={"cover": "art/cover.WEBP"})
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_require_catalog_reports_missing_fields_only_when_requested(self):
+        self.write("cover.png", b"\x89PNG")
+        fields = {
+            "genre": "animals",
+            "age": "4-6",
+            "language": "en",
+            "artifacts": {"cover": "cover.png"},
+        }
+        result = self.catalog(**fields)
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertEqual(json.loads(result.stdout)["catalog"]["status"], "partial")
+        result = self.cli("story-review", "audit_project.py", "--require-catalog")
+        self.assertEqual(result.returncode, 1)
+        catalog = json.loads(result.stdout)["catalog"]
+        self.assertEqual(catalog["missing"], ["summary"])
+        self.assertEqual(catalog["problems"], ["missing catalog field: summary"])
+        self.catalog(summary="A fox finds a home.", **fields)
+        result = self.cli("story-review", "audit_project.py", "--require-catalog")
+        self.assertEqual(result.returncode, 0, result.stdout)
+
+    def test_genre_documentation_matches_vocabulary(self):
+        references = SKILLS / "story-workflow/references"
+        vocabulary = json.loads((references / "genres.json").read_text())
+        ids = [genre["id"] for genre in vocabulary["genres"]]
+        self.assertEqual(len(ids), len(set(ids)))
+        for genre in ids:
+            self.assertRegex(genre, r"^[a-z]+(-[a-z]+)*$")
+        section = (references / "catalog.md").read_text().split("## Genre vocabulary")[1]
+        documented = re.findall(r"^\| `([a-z-]+)` \|", section, re.MULTILINE)
+        self.assertEqual(documented, ids)
 
     def graph_fixture(self):
         self.project(manuscript="story.md", characters="cast.json")

@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "genres": [
+    {"id": "fairy-tale", "label": "Fairy tale"},
+    {"id": "fantasy", "label": "Fantasy"},
+    {"id": "adventure", "label": "Adventure"},
+    {"id": "animals", "label": "Animal story"},
+    {"id": "everyday", "label": "Everyday life"},
+    {"id": "bedtime", "label": "Bedtime story"},
+    {"id": "humor", "label": "Humor"},
+    {"id": "mystery", "label": "Mystery"},
+    {"id": "science-fiction", "label": "Science fiction"},
+    {"id": "holiday", "label": "Holiday"},
+    {"id": "poetry", "label": "Poetry"},
+    {"id": "nonfiction", "label": "Nonfiction"},
+    {"id": "memoir", "label": "Memoir"}
+  ]
+}

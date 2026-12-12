@@ -11,7 +11,10 @@ For a library book, run [audit_project.py](scripts/audit_project.py) with its
 project directory. Check unresolved character and state links, scenes lacking an
 interaction pass, and exact image copies before assembly. Review quoted
 interaction evidence against the actual action. The script reports working
-copies separately from image data embedded in HTML exports.
+copies separately from image data embedded in HTML exports. Its `catalog` section
+checks the format of the [catalog fields](../story-workflow/references/catalog.md)
+and the cover when they are present; add `--require-catalog` before publishing a
+book to a catalog such as Libra to also require all of them.
 
 ## Check each batch against its checks
 

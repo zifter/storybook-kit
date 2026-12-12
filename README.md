@@ -72,11 +72,15 @@ The workflow draws on the scene and reference model developed for Pagecraft and 
 ## Verify a book
 
 Run the audit from the Kit checkout. It reports unresolved cast links, scene
-coverage, missing visual references and exact image copies.
+coverage, missing visual references, malformed catalog fields and exact image copies.
 
 ```sh
 python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py library/<book-id>
 ```
+
+Before publishing a book to a catalog such as Libra, add `--require-catalog`. It requires
+the [catalog fields](plugins/storybook-kit/skills/story-workflow/references/catalog.md)
+`genre`, `age`, `language` and `summary` in `project.json` and a raster `cover`.
 
 For scene-based manuscripts, create a new offline edition from the manifest's
 active manuscript and selected images:
