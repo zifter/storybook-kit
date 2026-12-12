@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit a book's character links, interaction evidence, catalog fields, and exact image copies."""
+"""Audit a book's character links, interaction evidence, catalog fields, translations, and exact image copies."""
 
 import argparse
 import base64
@@ -10,7 +10,7 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
-from project_files import project_path, read_project
+from project_files import LANGUAGE, project_path, read_project, scene_ids
 
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "story-render/scripts"))
@@ -19,10 +19,6 @@ import world_state
 GENRES = SKILLS / "story-workflow/references/genres.json"
 CATALOG_FIELDS = ("genre", "age", "language", "summary")
 AGE = re.compile(r"(0|[1-9][0-9]?)(?:\+|-(0|[1-9][0-9]?))")
-LANGUAGE = re.compile(
-    r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?"
-    r"(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*"
-)
 SENTENCE_END = re.compile(r"[.!?\u2026]+[\"'\u00bb\u201d)\]]*(?=\s|$)")
 COVER_TYPES = {".jpeg", ".jpg", ".png", ".webp"}
 
@@ -326,6 +322,115 @@ def audit_graph(root, paths, planned_scenes=None):
     }
 
 
+def audit_translation(root, project, entry, primary_scenes, required):
+    """Return (report, problems) for one translation entry."""
+    language = entry.get("language")
+    report = {"language": language}
+    problems = []
+    if not isinstance(entry.get("title"), str) or not entry["title"].strip():
+        problems.append("title is missing")
+    if "summary" in entry:
+        if problem := catalog_problem("summary", entry["summary"]):
+            problems.append(problem)
+    elif required:
+        problems.append("missing catalog field: summary")
+    manuscript = entry.get("manuscript")
+    if not isinstance(manuscript, str):
+        problems.append("manuscript is missing")
+        return report, problems
+    try:
+        source = project_path(root, manuscript).read_text(encoding="utf-8-sig")
+    except (OSError, ValueError) as error:
+        problems.append(f"manuscript {manuscript!r}: {error}")
+        return report, problems
+    found = scene_ids(source)
+    report["scenes"] = len(found)
+    if found != primary_scenes:
+        problems.append(
+            f"scenes {' '.join(found) or '(none)'} differ from the primary scenes "
+            f"{' '.join(primary_scenes) or '(none)'}"
+        )
+    paths = project["artifacts"]
+    shared = {"artbook_board": paths["artbook_board"]} if "artbook_board" in paths else {}
+    if "characters" in entry:
+        graph = audit_graph(
+            root,
+            {"characters": entry["characters"], "manuscript": manuscript, **shared},
+            project.get("scene_order"),
+        )
+        report["graph"] = graph["status"]
+        problems.extend(graph["problems"])
+    if "world" in entry:
+        world = audit_world(
+            root,
+            {
+                "artifacts": {"world": entry["world"], **shared},
+                "scene_order": project.get("scene_order"),
+            },
+        )
+        report["world"] = world.get("status")
+        problems.extend(world.get("problems", []))
+    if "edition" in entry:
+        try:
+            if not project_path(root, entry["edition"]).is_file():
+                problems.append(f"edition {entry['edition']!r} does not exist")
+        except (TypeError, ValueError) as error:
+            problems.append(f"edition: {error}")
+    return report, problems
+
+
+def audit_translations(root, project, required=False):
+    entries = project.get("translations")
+    if entries is None:
+        return {"status": "none", "languages": [], "problems": []}
+    if not isinstance(entries, list) or not entries:
+        return {
+            "status": "invalid",
+            "languages": [],
+            "problems": ["translations must be a nonempty list of objects"],
+        }
+    primary = project.get("language")
+    if project.get("scene_order"):
+        primary_scenes = list(project["scene_order"])
+    else:
+        primary_scenes = scene_ids(
+            project_path(root, project["artifacts"]["manuscript"]).read_text(
+                encoding="utf-8-sig"
+            )
+        )
+    seen = set()
+    languages = []
+    problems = []
+    for index, entry in enumerate(entries, 1):
+        if not isinstance(entry, dict):
+            problems.append(f"translation {index}: must be an object")
+            continue
+        language = entry.get("language")
+        label = f"translation {language}" if isinstance(language, str) else f"translation {index}"
+        if not isinstance(language, str) or not LANGUAGE.fullmatch(language):
+            problems.append(
+                f"{label}: language {language!r} must be a BCP 47 tag in canonical case"
+            )
+        elif language == primary:
+            problems.append(f"{label}: same language as the primary text")
+        elif language in seen:
+            problems.append(f"{label}: language is repeated")
+        seen.add(language)
+        try:
+            report, found = audit_translation(
+                root, project, entry, primary_scenes, required
+            )
+        except (OSError, ValueError, KeyError, TypeError) as error:
+            report, found = {"language": language}, [f"cannot audit: {error}"]
+        languages.append(report)
+        problems.extend(f"{label}: {problem}" for problem in found)
+    return {
+        "status": "invalid" if problems else "checked",
+        "languages": languages,
+        "problems": problems,
+    }
+
+
 def audit_world(root, project):
     paths = project["artifacts"]
     if "world" not in paths:
@@ -359,7 +464,8 @@ def main():
     parser.add_argument(
         "--require-catalog",
         action="store_true",
-        help="fail unless genre, age, language, summary and a raster cover are present",
+        help="fail unless genre, age, language, summary and a raster cover are present "
+        "and every translation has a summary",
     )
     args = parser.parse_args()
     root = args.project.resolve()
@@ -371,6 +477,7 @@ def main():
             ),
             "world": audit_world(root, project),
             "catalog": audit_catalog(root, project, args.require_catalog),
+            "translations": audit_translations(root, project, args.require_catalog),
             "images": audit_images(root),
         }
     except (OSError, ValueError, KeyError, TypeError) as error:
@@ -380,6 +487,7 @@ def main():
     if (
         report["world"].get("problems")
         or report["catalog"]["problems"]
+        or report["translations"]["problems"]
         or graph.get("problems")
         or (
             args.require_references

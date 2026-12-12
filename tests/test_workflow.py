@@ -132,6 +132,24 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)["catalog"]["status"], "checked")
 
+    def test_documented_translation_example_passes_the_audit(self):
+        text = (SKILLS / "story-workflow/references/project.md").read_text()
+        example = next(
+            json.loads(block)
+            for block in re.findall(r"```json\n(.*?)```", text, re.DOTALL)
+            if '"translations"' in block
+        )
+        example["artifacts"].pop("characters")
+        example["translations"][0].pop("characters")
+        self.write("project.json", example)
+        self.write(example["artifacts"]["manuscript"], "# Ticket\n\n## S01 | Rain | Rain\n\nText.")
+        self.write(example["translations"][0]["manuscript"], "# Билет\n\n## S01 | Дождь | Дождь\n\nТекст.")
+        self.write(example["artifacts"]["edition"], "{}")
+        self.write(example["translations"][0]["edition"], "{}")
+        result = self.cli("story-review", "audit_project.py")
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertEqual(json.loads(result.stdout)["translations"]["status"], "checked")
+
     def test_valid_catalog_values(self):
         for age in ("3+", "0+", "6-9", "12-18"):
             for language in ("ru", "en-GB", "sr-Latn-RS", "es-419", "de-CH-1996"):
@@ -280,6 +298,105 @@ class WorkflowTests(unittest.TestCase):
         self.assertTrue(
             any("invalid interaction evidence" in issue for issue in problems)
         )
+
+    def translated(self, **changes):
+        """A book with an English story.md and a Russian translation; returns the audit."""
+        graph = self.graph_fixture()
+        self.write("cast.json", graph)
+        self.write("story.ru.md", "# Сказка\n\n## S01\n\nА помогает Б.\n\n## S02\n\nА ждёт.")
+        russian = json.loads(json.dumps(graph))
+        russian["manuscript"] = russian["source_manuscript"] = "story.ru.md"
+        russian["scenes"]["S01"]["interactions"][0]["evidence"]["exact"] = "А помогает Б."
+        self.write("cast.ru.json", russian)
+        entry = {
+            "language": "ru",
+            "title": "Сказка",
+            "summary": "А помогает Б.",
+            "translator": "В.",
+            "manuscript": "story.ru.md",
+            "characters": "cast.ru.json",
+        }
+        entry.update(changes)
+        entry = {key: value for key, value in entry.items() if value is not None}
+        project = json.loads((self.root / "project.json").read_text())
+        project.update(language="en", translations=[entry])
+        self.write("project.json", project)
+        return russian
+
+    def audit_translations(self, *flags):
+        result = self.cli("story-review", "audit_project.py", *flags)
+        return result.returncode, json.loads(result.stdout)["translations"]
+
+    def test_translation_with_matching_scenes_and_anchors_is_checked(self):
+        self.translated()
+        code, report = self.audit_translations()
+        self.assertEqual(code, 0, report)
+        self.assertEqual(report["status"], "checked")
+        self.assertEqual(
+            report["languages"], [{"language": "ru", "scenes": 2, "graph": "checked"}]
+        )
+
+    def test_single_language_book_has_no_translations_section_problems(self):
+        self.write("cast.json", self.graph_fixture())
+        code, report = self.audit_translations("--require-catalog")
+        self.assertEqual(report, {"status": "none", "languages": [], "problems": []})
+
+    def test_translation_language_must_be_valid_and_distinct(self):
+        for language, message in [
+            ("RU", "canonical case"),
+            ("en", "same language as the primary"),
+            (None, "BCP 47"),
+        ]:
+            with self.subTest(language=language):
+                self.translated(language=language)
+                code, report = self.audit_translations()
+                self.assertEqual(code, 1)
+                self.assertTrue(any(message in p for p in report["problems"]), report)
+        self.translated()
+        project = json.loads((self.root / "project.json").read_text())
+        project["translations"].append(dict(project["translations"][0]))
+        self.write("project.json", project)
+        code, report = self.audit_translations()
+        self.assertEqual(code, 1)
+        self.assertIn("translation ru: language is repeated", report["problems"])
+
+    def test_translation_scenes_must_match_the_primary(self):
+        self.translated()
+        self.write("story.ru.md", "# Сказка\n\n## S02\n\nА ждёт.\n\n## S01\n\nА помогает Б.")
+        code, report = self.audit_translations()
+        self.assertEqual(code, 1)
+        self.assertTrue(
+            any("scenes S02 S01 differ from the primary scenes S01 S02" in p for p in report["problems"]),
+            report,
+        )
+
+    def test_stale_anchor_in_translation_register(self):
+        russian = self.translated()
+        russian["scenes"]["S01"]["interactions"][0]["evidence"]["exact"] = "A helps B."
+        self.write("cast.ru.json", russian)
+        code, report = self.audit_translations()
+        self.assertEqual(code, 1)
+        self.assertTrue(
+            any(p.startswith("translation ru: S01: missing relation or invalid") for p in report["problems"]),
+            report,
+        )
+
+    def test_translation_summary_required_only_under_catalog_gate(self):
+        self.translated(summary=None)
+        code, report = self.audit_translations()
+        self.assertEqual(code, 0, report)
+        code, report = self.audit_translations("--require-catalog")
+        self.assertEqual(code, 1)
+        self.assertIn("translation ru: missing catalog field: summary", report["problems"])
+        self.translated(summary="Раз.\nДва.", title=" ", edition="missing/edition.ru.json")
+        code, report = self.audit_translations()
+        self.assertEqual(code, 1)
+        for problem in (
+            "translation ru: summary must be one nonempty paragraph",
+            "translation ru: title is missing",
+            "translation ru: edition 'missing/edition.ru.json' does not exist",
+        ):
+            self.assertIn(problem, report["problems"])
 
     def test_audit_preserves_legacy_projects_and_rejects_unsupported_versions(self):
         self.project()

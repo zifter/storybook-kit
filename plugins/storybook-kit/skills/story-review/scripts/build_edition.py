@@ -1,9 +1,12 @@
 #!/usr/bin/env python3
 """Build a reading edition from the active scene-based manuscript.
 
-By default the edition is one self-contained HTML file with embedded images.
-With --external-assets it is a new directory with edition.json, index.html and
-one image file per scene, for websites that load and resize images themselves.
+By default the edition is one self-contained HTML file with embedded images;
+--language builds a translation listed in project.json instead of the primary
+language. With --external-assets it is a new directory with edition.json,
+index.html and one image file per scene, for websites that load and resize
+images themselves; a book with translations also gets edition.<lang>.json and
+index.<lang>.html per translation, sharing the same images.
 """
 
 import argparse
@@ -17,7 +20,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
-from project_files import project_path, read_project
+from project_files import LANGUAGE, project_path, read_project, translation, translations
 
 SCENE = re.compile(r"^## (S[0-9]+) \| (.+?) \| (.+)$", re.MULTILINE)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^()\s]+)\)")
@@ -133,11 +136,20 @@ def illustration(root, scene, selected, preview):
     return media, content
 
 
-def read_book(project_dir, preview=False):
+def read_book(project_dir, preview=False, language=None):
+    """Parse one language of the book; None or the primary tag means the primary."""
     root = project_dir.resolve()
     project = read_project(root)
     paths = project["artifacts"]
-    manuscript = project_path(root, paths["manuscript"])
+    fallback_title = project["title"]
+    manuscript_path = paths["manuscript"]
+    if language is not None and language != project.get("language"):
+        entry = translation(project, language)
+        manuscript_path = entry["manuscript"]
+        fallback_title = entry.get("title") or fallback_title
+    else:
+        language = project.get("language")
+    manuscript = project_path(root, manuscript_path)
     source = reader_text(manuscript.read_text(encoding="utf-8-sig"), manuscript, root)
     selected = scene_images(root, paths)
     intro, *parts = SCENE.split(source)
@@ -146,7 +158,7 @@ def read_book(project_dir, preview=False):
             "Expected scene headings in the form '## S01 | Title | Image description'"
         )
     first, separator, credit = intro.strip().partition("\n")
-    title = first.removeprefix("# ") if first.startswith("# ") else project["title"]
+    title = first.removeprefix("# ") if first.startswith("# ") else fallback_title
     if not first.startswith("# "):
         credit = first + separator + credit
     scenes = []
@@ -172,10 +184,36 @@ def read_book(project_dir, preview=False):
     return {
         "root": root,
         "id": project["id"],
+        "language": language,
         "title": title,
         "credit": credit.strip(),
         "scenes": scenes,
     }
+
+
+def read_books(project_dir, preview=False):
+    """Return the primary book and then every translation, checked to share scenes."""
+    project = read_project(project_dir.resolve())
+    primary = read_book(project_dir, preview)
+    books = [primary]
+    seen = {project.get("language")}
+    scenes = [scene["id"] for scene in primary["scenes"]]
+    for entry in translations(project):
+        language = entry.get("language")
+        if not isinstance(language, str) or not LANGUAGE.fullmatch(language):
+            raise ValueError(f"Invalid translation language tag: {language!r}")
+        if language in seen:
+            raise ValueError(f"Translation language {language!r} is repeated")
+        seen.add(language)
+        book = read_book(project_dir, preview, language)
+        found = [scene["id"] for scene in book["scenes"]]
+        if found != scenes:
+            raise ValueError(
+                f"Translation {language}: scenes {' '.join(found)} differ from "
+                f"the primary scenes {' '.join(scenes)}"
+            )
+        books.append(book)
+    return books
 
 
 def render(book, figure):
@@ -223,13 +261,17 @@ def embedded_figure(scene):
     )
 
 
-def build(project_dir, preview=False):
-    """Return the self-contained HTML edition."""
-    return render(read_book(project_dir, preview), embedded_figure)
+def build(project_dir, preview=False, language=None):
+    """Return the self-contained HTML edition in one language."""
+    return render(read_book(project_dir, preview, language), embedded_figure)
 
 
-def external_edition(book):
-    """Return (files, manifest) for an edition with separate image files."""
+def external_edition(book, suffix="", listed=None):
+    """Return (files, manifest) for an edition with separate image files.
+
+    suffix names the language files (".ru" gives edition.ru.json and
+    index.ru.html); listed is the primary manifest's list of translations.
+    """
     files = {}
     entries = []
     for scene in book["scenes"]:
@@ -265,19 +307,37 @@ def external_edition(book):
             f'alt="{escape(scene["alt"])}" loading="lazy" decoding="async"></figure>'
         )
 
-    files["index.html"] = render(book, figure).encode("utf-8")
-    manifest = {
-        "schema_version": 1,
-        "id": book["id"],
-        "title": book["title"],
-        "credit": book["credit"],
-        "html": "index.html",
-        "scenes": entries,
-    }
-    files["edition.json"] = (
+    html = f"index{suffix}.html"
+    files[html] = render(book, figure).encode("utf-8")
+    manifest = {"schema_version": 1, "id": book["id"]}
+    if book.get("language"):
+        manifest["language"] = book["language"]
+    manifest.update(
+        title=book["title"], credit=book["credit"], html=html, scenes=entries
+    )
+    if listed:
+        manifest["translations"] = listed
+    files[f"edition{suffix}.json"] = (
         json.dumps(manifest, indent=2, ensure_ascii=False) + "\n"
     ).encode("utf-8")
     return files, manifest
+
+
+def multilingual_edition(books):
+    """Return the files of one edition directory holding every language."""
+    primary, *others = books
+    listed = [
+        {"language": book["language"], "edition": f"edition.{book['language']}.json"}
+        for book in others
+    ]
+    files, _ = external_edition(primary, "", listed)
+    for book in others:
+        more, _ = external_edition(book, f".{book['language']}")
+        for name, content in more.items():
+            if name in files and files[name] != content:
+                raise ValueError(f"Translation {book['language']}: {name} differs")
+            files[name] = content
+    return files
 
 
 def write_directory(output, files):
@@ -315,6 +375,11 @@ def main():
         "--preview", action="store_true", help="allow missing illustrations"
     )
     parser.add_argument(
+        "--language",
+        help="build this translation (a language tag from project.json translations); "
+        "HTML edition only",
+    )
+    parser.add_argument(
         "--external-assets",
         action="store_true",
         help="write edition.json, index.html and images/ instead of embedding images",
@@ -322,10 +387,14 @@ def main():
     args = parser.parse_args()
     try:
         if args.external_assets:
-            files, _ = external_edition(read_book(args.project, args.preview))
+            if args.language:
+                raise ValueError(
+                    "--external-assets always writes every language; omit --language"
+                )
+            files = multilingual_edition(read_books(args.project, args.preview))
             write_directory(args.output, files)
         else:
-            html = build(args.project, args.preview)
+            html = build(args.project, args.preview, args.language)
             with args.output.open("x", encoding="utf-8") as output:
                 output.write(html)
     except (OSError, ValueError, KeyError, TypeError) as error:
