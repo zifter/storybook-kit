@@ -1,0 +1,82 @@
+# kit-distribution Specification
+
+## Purpose
+
+How Storybook Kit is installed in agent hosts (Codex, Claude Code), how its
+scripts are located and pinned by other projects, how releases are versioned and
+licensed, and which checks every change passes.
+
+## Requirements
+
+### Requirement: Claude Code marketplace
+
+The repository SHALL contain `.claude-plugin/marketplace.json` that lists the plugin `storybook-kit` with the relative source `./plugins/storybook-kit`, and `plugins/storybook-kit/.claude-plugin/plugin.json` naming the plugin `storybook-kit`. Installing it in Claude Code SHALL provide the same skills as the Codex plugin.
+
+#### Scenario: Install from GitHub in Claude Code
+
+- **WHEN** a user runs `/plugin marketplace add zifter/storybook-kit` and `/plugin install storybook-kit@storybook-kit`
+- **THEN** the skills `story-workflow`, `story-write`, `story-references`, `story-artbook`, `story-render`, `story-imagegen` and `story-review` are available
+
+#### Scenario: Manifests pass validation
+
+- **WHEN** `claude plugin validate --strict` runs on the repository root and on `plugins/storybook-kit`
+- **THEN** both pass
+
+### Requirement: Codex install stays unchanged
+
+`.agents/plugins/marketplace.json` and `plugins/storybook-kit/plugin.json` SHALL keep the Codex plugin name, source path and skill folder, so the documented `codex plugin marketplace add zifter/storybook-kit` and `codex plugin add storybook-kit@storybook-kit` keep working.
+
+#### Scenario: Existing Codex install
+
+- **WHEN** a Codex user who installed an earlier version updates the marketplace
+- **THEN** the same plugin `storybook-kit@storybook-kit` resolves to `./plugins/storybook-kit`
+
+### Requirement: Skill scripts run from any working directory
+
+Each skill that runs a script SHALL name it by a path relative to the skill directory, written `<skill-dir>/scripts/<name>.py` (or `<skill-dir>/../<skill>/scripts/<name>.py` for another skill's script), and SHALL say that `<skill-dir>` is the folder holding that `SKILL.md`. Scripts SHALL locate their own modules relative to their file and take the book directory as an argument.
+
+#### Scenario: Plugin installed into a host's cache
+
+- **WHEN** an agent in another project runs `python3 <skill-dir>/scripts/audit_project.py library/<book-id>` with its working directory at that project's root
+- **THEN** the audit runs against that project's book without a Kit checkout in the working directory
+
+### Requirement: Stable script interface for checkout consumers
+
+The paths `plugins/storybook-kit/skills/<skill>/scripts/<script>.py`, their arguments and their output formats SHALL stay compatible within a major version. Removing or renaming a script, flag or output field SHALL require a major version bump.
+
+#### Scenario: Libra pins a commit
+
+- **WHEN** Libra runs `build_edition.py --external-assets` and `audit_project.py --require-catalog` from a checkout of `v0.4.0`
+- **THEN** both accept the same arguments and produce the same outputs as at the previously pinned commit
+
+### Requirement: One release version
+
+`version` in `plugins/storybook-kit/plugin.json` SHALL be the release version. `plugins/storybook-kit/.claude-plugin/plugin.json` SHALL carry the same version, and the newest released entry in `CHANGELOG.md` SHALL be headed with it. Each release SHALL be tagged `v<version>` on the merge commit and published as a GitHub release with that changelog entry.
+
+#### Scenario: Version mismatch
+
+- **WHEN** the Codex manifest says `0.4.0` and the Claude Code manifest or the top changelog entry says something else
+- **THEN** the unit tests fail
+
+#### Scenario: Consumer pins a release
+
+- **WHEN** a consumer checks out tag `v0.4.0`
+- **THEN** both manifests in that checkout report version `0.4.0`
+
+### Requirement: License
+
+The repository SHALL contain an MIT `LICENSE` with copyright held by zifter, and both plugin manifests SHALL declare `license` `MIT`.
+
+#### Scenario: Consumer checks the terms
+
+- **WHEN** a consumer reads `LICENSE` or either plugin manifest
+- **THEN** each states the MIT license
+
+### Requirement: Checks on every change
+
+GitHub Actions SHALL run on every pull request and on pushes to `main`: the unit tests on the minimum supported Python, `openspec validate --all --strict`, plugin manifest validation and a gitleaks scan of the history and the working tree. Workflows SHALL pin third-party actions by commit SHA and grant only `contents: read`.
+
+#### Scenario: Pull request with a failing test
+
+- **WHEN** a pull request breaks a unit test, a spec, a manifest or adds a secret
+- **THEN** the corresponding check fails on the pull request
