@@ -453,6 +453,40 @@ def audit_world(root, project):
     return report
 
 
+def report_problems(report, require_references=False):
+    """Every reason the audit fails, as (section, message) pairs in report order."""
+    graph = report["graph"]
+    problems = [
+        (section, problem)
+        for section in ("graph", "world", "catalog", "translations")
+        for problem in report[section].get("problems", [])
+    ]
+    if require_references:
+        if graph["status"] != "checked":
+            problems.append(
+                ("references", f"character graph status is {graph['status']}, not checked")
+            )
+        problems.extend(
+            (
+                "references",
+                f"{item['scene']}: {item['character']}/{item['state']} is visible "
+                "without an art-book reference",
+            )
+            for item in graph.get("visible_without_reference", [])
+        )
+    return problems
+
+
+def summary_lines(problems):
+    """The --quiet output: one summary line, then one line per problem."""
+    count = len(problems)
+    status = "failed" if problems else "passed"
+    noun = "problem" if count == 1 else "problems"
+    return [f"audit {status}: {count} {noun}"] + [
+        f"{section}: {message}" for section, message in problems
+    ]
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("project", type=Path, help="directory with project.json")
@@ -467,6 +501,22 @@ def main():
         help="fail unless genre, age, language, summary and a raster cover are present "
         "and every translation has a summary",
     )
+    output = parser.add_mutually_exclusive_group()
+    output.add_argument(
+        "--json",
+        dest="quiet",
+        action="store_false",
+        help="print the full JSON report (the default)",
+    )
+    output.add_argument(
+        "--quiet",
+        "-q",
+        dest="quiet",
+        action="store_true",
+        help="print one summary line ('audit passed: 0 problems' or "
+        "'audit failed: N problems') and then one line per problem",
+    )
+    parser.set_defaults(quiet=False)
     args = parser.parse_args()
     root = args.project.resolve()
     try:
@@ -482,18 +532,12 @@ def main():
         }
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Could not audit the project: {error}\n")
-    print(json.dumps(report, indent=2, ensure_ascii=False))
-    graph = report["graph"]
-    if (
-        report["world"].get("problems")
-        or report["catalog"]["problems"]
-        or report["translations"]["problems"]
-        or graph.get("problems")
-        or (
-            args.require_references
-            and (graph["status"] != "checked" or graph["visible_without_reference"])
-        )
-    ):
+    problems = report_problems(report, args.require_references)
+    if args.quiet:
+        print("\n".join(summary_lines(problems)))
+    else:
+        print(json.dumps(report, indent=2, ensure_ascii=False))
+    if problems:
         raise SystemExit(1)
 
 
