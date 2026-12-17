@@ -150,9 +150,9 @@ breaking change.
 Pin the Kit by tag or by commit:
 
 - Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.4.0`.
-- Claude Code: `claude plugin marketplace add 'https://github.com/zifter/storybook-kit.git#v0.4.0'`,
-  or `"ref": "v0.4.0"` in the marketplace entry in `.claude/settings.json` (see the
-  ya-place example below).
+- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.4.0` (it records
+  `"ref": "v0.4.0"` in the marketplace source; see the ya-place example below). To move
+  to a new release, change the ref and run `claude plugin marketplace update storybook-kit`.
 - Code that runs the scripts: keep a lock file with the repository, tag and commit and
   check out that commit, as Libra does with `publish/kit.lock.json`:
 
@@ -193,8 +193,15 @@ TypeScript editions from `worker/editions/<id>.ts` (`ReaderEdition` in
 `cover.webp` and `<page-id>.webp`. The Vite build fails without both languages and
 every image. These steps are made in ya-place, through its own OpenSpec change:
 
-1. **Plugin for the project's agents, pinned.** Add to `.claude/settings.json`
-   (committed, so every session in the repository gets it):
+1. **Plugin for the project's agents, pinned.** From the repository root:
+
+   ```sh
+   claude plugin marketplace add zifter/storybook-kit#v0.4.0 --scope project
+   claude plugin install storybook-kit@storybook-kit --scope project
+   ```
+
+   This writes `.claude/settings.json` (commit it, so every Claude Code session in the
+   repository is offered the plugin after the trust prompt):
 
    ```json
    {
