@@ -15,7 +15,7 @@ The repository SHALL contain `.claude-plugin/marketplace.json` that lists the pl
 #### Scenario: Install from GitHub in Claude Code
 
 - **WHEN** a user runs `/plugin marketplace add zifter/storybook-kit` and `/plugin install storybook-kit@storybook-kit`
-- **THEN** the skills `story-workflow`, `story-write`, `story-references`, `story-artbook`, `story-render`, `story-imagegen` and `story-review` are available
+- **THEN** the skills `story-workflow`, `story-write`, `story-references`, `story-artbook`, `story-render`, `story-imagegen`, `story-review` and `story-studio` are available
 
 #### Scenario: Manifests pass validation
 
@@ -74,11 +74,11 @@ The repository SHALL contain an MIT `LICENSE` with copyright held by zifter, and
 
 ### Requirement: Checks on every change
 
-GitHub Actions SHALL run on every pull request and on pushes to `main`: the unit tests on the minimum supported Python, `openspec validate --all --strict`, plugin manifest validation and a gitleaks scan of the history and the working tree. Workflows SHALL pin third-party actions by commit SHA and grant only `contents: read`.
+GitHub Actions SHALL run on every pull request and on pushes to `main`: the unit tests on the minimum supported Python, the Storybook Studio tests on the minimum supported Python with its locked dependencies, `openspec validate --all --strict`, plugin manifest validation and a gitleaks scan of the history and the working tree. Workflows SHALL pin third-party actions by commit SHA and grant only `contents: read`.
 
 #### Scenario: Pull request with a failing test
 
-- **WHEN** a pull request breaks a unit test, a spec, a manifest or adds a secret
+- **WHEN** a pull request breaks a unit test, a Studio test, a spec, a manifest or adds a secret
 - **THEN** the corresponding check fails on the pull request
 
 ### Requirement: Quiet audit output for scripted callers

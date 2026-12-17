@@ -19,6 +19,19 @@ jobs:
       # 3.11 is the minimum the scripts support.
       - run: uv run --no-project --python 3.11 python -B -m unittest discover -s tests -v
 
+  studio:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Storybook Studio server tests, with the dependencies pinned in studio.py.lock.
+      - run: |
+          uv export --script plugins/storybook-kit/studio/studio.py --locked --no-hashes --quiet > "$RUNNER_TEMP/studio.txt"
+          uv run --no-project --python 3.11 --with-requirements "$RUNNER_TEMP/studio.txt" --with httpx==0.28.1 \
+            python -B -m unittest discover -s tests/studio -v
+
   openspec:
     runs-on: ubuntu-latest
     steps:

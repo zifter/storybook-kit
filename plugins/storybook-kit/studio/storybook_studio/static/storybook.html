@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>$title — Storybook Studio</title>
+  <link rel="stylesheet" href="/static/studio-navigation.css">
+  <style>
+    * { box-sizing: border-box }
+    body { margin: 0; background: #f7f4ec; color: #242f2c; font: 1rem/1.5 system-ui, sans-serif }
+    main { width: min(1060px, 100% - 2rem); margin-inline: auto; padding-block: 1.5rem 4rem }
+    a { color: #215242; text-underline-offset: .2em }
+    h1 { font: 2.4rem/1.1 Georgia, serif; margin: 0 0 1.5rem }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: 1rem }
+    .card { display: flex; flex-direction: column; justify-content: flex-start; color: inherit;
+      background: #fffdf7; border: 1px solid #d5d9cd; border-radius: .6rem; overflow: hidden;
+      text-decoration: none; min-height: 8rem }
+    .card:hover, .card:focus-visible { border-color: #215242 }
+    .card img { width: 100%; aspect-ratio: 3 / 2; object-fit: cover; background: #e8e4d7 }
+    .card div { padding: .9rem }
+    h2 { font-size: 1.18rem; margin: 0 }
+    .card p { font-size: .9rem; margin: .25rem 0 0; color: #57635e }
+    li + li { margin-top: .55rem }
+    .project-document { max-width: 52rem; line-height: 1.65; overflow-wrap: anywhere }
+    .project-document h1 { margin-bottom: 1rem }
+    .project-document h2, .project-document h3 { margin-top: 1.8rem; line-height: 1.25 }
+    .project-document h2 { font: 1.65rem/1.2 Georgia, serif }
+    .project-document p, .project-document ul, .project-document ol { margin: .75rem 0 }
+    .project-document ul, .project-document ol { padding-left: 1.5rem }
+    .project-document img { display: block; max-width: 100%; height: auto; border-radius: .35rem }
+    .project-document .table-scroll { max-width: 100%; overflow-x: auto; margin-block: .9rem 1.4rem }
+    .project-document .table-scroll:focus-visible { outline: 2px solid #215242; outline-offset: 2px }
+    .project-document table { width: 100%; border-collapse: collapse }
+    .project-document th, .project-document td {
+      padding: .55rem; border: 1px solid #d5d9cd; vertical-align: top;
+      overflow-wrap: normal; word-break: normal;
+    }
+    .project-document th { text-align: left; background: #e8ebdf }
+    .project-document td img { min-width: 7rem }
+    .project-document blockquote { margin-inline: 0; padding: 0 .85rem; border-left: .2rem solid #aeb8a9 }
+    .project-document pre { overflow-x: auto; padding: .55rem; background: #efede4 }
+    #artbook section + section { margin-top: 2rem }
+    #artbook h2 { font: 1.65rem/1.2 Georgia, serif; margin-bottom: .85rem }
+    .art-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 330px), 1fr)); gap: 1rem }
+    .art-card { background: #fffdf7; border: 1px solid #d5d9cd; border-radius: .6rem; overflow: hidden }
+    .art-card-selected { border-color: #215242; box-shadow: 0 0 0 1px #215242 }
+    .art-preview { position: relative; display: block }
+    .art-style-badge {
+      position: absolute; top: .65rem; left: .65rem; padding: .3rem .6rem;
+      border-radius: .3rem; background: #215242; color: #fffdf7;
+      font-size: .9rem; font-weight: 650;
+    }
+    .art-current-style {
+      display: grid; gap: .12rem; margin: 0 0 1rem; padding: .65rem .85rem;
+      border-left: 3px solid #215242; background: #e8ebdf; color: #215242;
+      font-size: .9rem;
+    }
+    .art-current-style strong { font-size: 1.12rem }
+    .art-card img { width: 100%; aspect-ratio: 3 / 2; object-fit: contain; display: block; background: #e8e4d7 }
+    .art-copy { padding: .8rem 1rem }
+    .art-copy h3, .art-copy p { margin: 0 0 .45rem }
+    .art-style, .art-status { color: #57635e; font-size: .9rem }
+    .art-status:empty, .art-comments:empty { display: none }
+    .art-comments { padding-left: 1.3rem; overflow-wrap: anywhere; white-space: pre-wrap }
+    .art-comment { display: grid; gap: .45rem; margin-top: .65rem }
+    .art-comment textarea { display: block; width: 100%; resize: vertical; font: inherit; margin-top: .25rem }
+    .art-copy button { justify-self: start; font: inherit; padding: .35rem .7rem; border: 1px solid #487361;
+      border-radius: .3rem; color: #215242; background: #fffdf7 }
+    .art-copy button[aria-pressed="true"] { background: #215242; color: white }
+    .art-copy button:not(:disabled) { cursor: pointer }
+  </style>
+</head>
+<body>
+  <a class="skip-link" href="#studio-main">Skip to content</a>
+  <header class="studio-bar"><div class="studio-bar-inner">
+    <a class="studio-brand" href="/">Storybook Studio</a>
+    <nav class="studio-nav" aria-label="Main navigation">
+      <a href="/" aria-current="location">Library</a>
+    </nav>
+  </div></header>
+  <main id="studio-main">$content</main>
+</body>
+</html>

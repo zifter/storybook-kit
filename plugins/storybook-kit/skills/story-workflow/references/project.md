@@ -132,8 +132,16 @@ start within the paragraph, and up to 32 characters of prefix and suffix. Use
 the exact quote and context to locate the passage in the recorded artifact;
 recheck the match before applying feedback to another version.
 
+A comment on a render variant has the receipt (`renders/<job>/attempts/vNN.json`)
+as `artifact` and the scene ID as `scene`. When the user selects a variant, Studio
+points the scene's render-inventory asset at it, `"selected": {"image": <the receipt's
+result path>, "attempt": <the receipt path>}`, creating `artbook/render-inventory.json`
+and `artifacts.render_inventory` if the book has none. Only a succeeded receipt whose
+stored image matches its `sha256` can be selected; other attempts stay.
+
 Studio saves text edits as new files and updates the artifact pointer in
-`project.json`. Read the current pointer before editing or assembling. If the
+`project.json`; for a translation it saves `vNN.<lang>.md` and updates that
+translation's `manuscript`. Read the current pointer before editing or assembling. If the
 current text differs from the version used by a scene, recheck its exact anchor
 before rendering. The exported edition stays at the published snapshot until a
 new assembly is requested.

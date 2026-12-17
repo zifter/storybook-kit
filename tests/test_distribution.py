@@ -20,6 +20,7 @@ EXPECTED_SKILLS = {
     "story-references",
     "story-render",
     "story-review",
+    "story-studio",
     "story-workflow",
     "story-write",
 }
@@ -96,6 +97,37 @@ class ManifestTests(unittest.TestCase):
             self.assertIsNotNone(front, name)
             self.assertIn(f"name: {name}\n", front.group(1) + "\n")
             self.assertRegex(front.group(1), r"(?m)^description: \S")
+
+
+class StudioPackagingTests(unittest.TestCase):
+    STUDIO = PLUGIN / "studio"
+
+    def metadata(self):
+        import tomllib
+
+        text = (self.STUDIO / "studio.py").read_text(encoding="utf-8")
+        block = re.search(r"(?ms)^# /// script\n(.*?)^# ///$", text)
+        self.assertIsNotNone(block, "studio.py needs PEP 723 inline metadata")
+        return tomllib.loads(
+            "".join(line[2:] if line.startswith("# ") else line[1:] for line in
+                    block.group(1).splitlines(keepends=True))
+        )
+
+    def test_dependencies_are_pinned_and_locked(self):
+        meta = self.metadata()
+        self.assertEqual(meta["requires-python"], ">=3.11")
+        self.assertTrue(meta["dependencies"])
+        for requirement in meta["dependencies"]:
+            self.assertRegex(requirement, r"^[A-Za-z0-9_.-]+==[0-9][0-9A-Za-z.]*$")
+        lock = (self.STUDIO / "studio.py.lock").read_text(encoding="utf-8")
+        for requirement in meta["dependencies"]:
+            name, version = requirement.split("==")
+            self.assertIn(f'name = "{name}"\nversion = "{version}"', lock)
+
+    def test_studio_tests_run_in_ci(self):
+        workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        self.assertIn("uv export --script plugins/storybook-kit/studio/studio.py", workflow)
+        self.assertIn("-s tests/studio", workflow)
 
 
 class SkillPathTests(unittest.TestCase):
