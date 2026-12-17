@@ -6,13 +6,13 @@ single redraws; use `generate.py --backend codex-cli` for a series.
 
 ## One image in this session
 
-1. `python3 scripts/record_attempt.py <book> <job> --show` prints the prompt file
+1. `python3 <skill-dir>/scripts/record_attempt.py <book> <job> --show` prints the prompt file
    and the reference images in the order the prompt lists them.
 2. Open every reference image with the image viewer so it is in the
    conversation, then call the image tool with the prompt text unchanged.
 3. Codex saves the result under `$CODEX_HOME/generated_images/<session>/`
    (`~/.codex/generated_images/...`). Record it:
-   `python3 scripts/record_attempt.py <book> <job> --image <that file> --backend codex-imagegen`.
+   `python3 <skill-dir>/scripts/record_attempt.py <book> <job> --image <that file> --backend codex-imagegen`.
 
 ## A series
 
@@ -21,7 +21,7 @@ and the references, which keeps the main session's context small and lets four
 images render in parallel:
 
 ```sh
-python3 scripts/generate.py <book> --backend codex-cli --limit 12 --jobs 4
+python3 <skill-dir>/scripts/generate.py <book> --backend codex-cli --limit 12 --jobs 4
 ```
 
 The sandbox must allow running `codex` itself and network access for it. If a

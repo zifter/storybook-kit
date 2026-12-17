@@ -1,0 +1,19 @@
+{
+  "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
+  "name": "storybook-kit",
+  "owner": {
+    "name": "zifter"
+  },
+  "metadata": {
+    "description": "Storybook Kit: agent skills and scripts for writing and illustrating stories and books."
+  },
+  "plugins": [
+    {
+      "name": "storybook-kit",
+      "source": "./plugins/storybook-kit",
+      "description": "From idea to illustrated story: write, illustrate, review and assemble picture books and illustrated stories.",
+      "category": "productivity",
+      "license": "MIT"
+    }
+  ]
+}

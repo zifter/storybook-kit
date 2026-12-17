@@ -1,0 +1,178 @@
+"""Checks for how hosts install the Kit and how consumers pin and run it."""
+
+import json
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import unittest
+import zlib
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+PLUGIN = ROOT / "plugins/storybook-kit"
+SKILLS = PLUGIN / "skills"
+EXPECTED_SKILLS = {
+    "story-artbook",
+    "story-imagegen",
+    "story-references",
+    "story-render",
+    "story-review",
+    "story-workflow",
+    "story-write",
+}
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def png(width, height):
+    def chunk(kind, data):
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    header = struct.pack(">IIBBBBB", width, height, 8, 0, 0, 0, 0)
+    pixels = zlib.compress(b"".join(b"\x00" + b"\x80" * width for _ in range(height)))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", header)
+        + chunk(b"IDAT", pixels)
+        + chunk(b"IEND", b"")
+    )
+
+
+class ManifestTests(unittest.TestCase):
+    def setUp(self):
+        self.codex = read_json(PLUGIN / "plugin.json")
+        self.claude = read_json(PLUGIN / ".claude-plugin/plugin.json")
+
+    def test_one_version_across_manifests_and_changelog(self):
+        version = self.codex["version"]
+        self.assertRegex(version, r"^\d+\.\d+\.\d+$")
+        self.assertEqual(self.claude["version"], version)
+        changelog = (ROOT / "CHANGELOG.md").read_text(encoding="utf-8")
+        released = re.findall(r"^## \[(\d+\.\d+\.\d+)\]", changelog, re.MULTILINE)
+        self.assertTrue(released, "CHANGELOG.md has no released entry")
+        self.assertEqual(released[0], version, "newest CHANGELOG entry must be the manifest version")
+
+    def test_manifests_describe_the_same_plugin(self):
+        for key in ("name", "repository", "license"):
+            self.assertEqual(self.claude[key], self.codex[key], key)
+        self.assertEqual(self.claude["author"]["name"], self.codex["author"]["name"])
+
+    def test_mit_license(self):
+        text = (ROOT / "LICENSE").read_text(encoding="utf-8")
+        self.assertTrue(text.startswith("MIT License"))
+        self.assertRegex(text, r"Copyright \(c\) \d{4} zifter")
+        self.assertEqual(self.codex["license"], "MIT")
+        self.assertEqual(self.claude["license"], "MIT")
+
+    def test_codex_marketplace_points_at_the_plugin(self):
+        market = read_json(ROOT / ".agents/plugins/marketplace.json")
+        self.assertEqual(market["name"], "storybook-kit")
+        [entry] = market["plugins"]
+        self.assertEqual(entry["name"], self.codex["name"])
+        self.assertEqual(entry["source"], {"source": "local", "path": "./plugins/storybook-kit"})
+
+    def test_claude_marketplace_points_at_the_plugin(self):
+        market = read_json(ROOT / ".claude-plugin/marketplace.json")
+        self.assertEqual(market["name"], "storybook-kit")
+        self.assertTrue(market["owner"]["name"])
+        [entry] = market["plugins"]
+        self.assertEqual(entry["name"], self.claude["name"])
+        self.assertEqual(entry["source"], "./plugins/storybook-kit")
+        self.assertTrue((ROOT / entry["source"] / ".claude-plugin/plugin.json").is_file())
+        self.assertNotIn("version", entry, "the version lives in the plugin manifest only")
+
+    def test_skills_are_discoverable(self):
+        found = {path.parent.name for path in SKILLS.glob("*/SKILL.md")}
+        self.assertEqual(found, EXPECTED_SKILLS)
+        for name in found:
+            text = (SKILLS / name / "SKILL.md").read_text(encoding="utf-8")
+            front = re.match(r"---\n(.*?)\n---\n", text, re.DOTALL)
+            self.assertIsNotNone(front, name)
+            self.assertIn(f"name: {name}\n", front.group(1) + "\n")
+            self.assertRegex(front.group(1), r"(?m)^description: \S")
+
+
+class SkillPathTests(unittest.TestCase):
+    def test_commands_name_scripts_relative_to_the_skill_dir(self):
+        bare = re.compile(r"python3 (?!<skill-dir>/)\S*scripts/")
+        for path in PLUGIN.rglob("*.md"):
+            for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+                self.assertIsNone(
+                    bare.search(line),
+                    f"{path.relative_to(ROOT)}:{number} runs a script without <skill-dir>/",
+                )
+
+    def test_skills_that_run_scripts_explain_skill_dir(self):
+        for path in SKILLS.glob("*/SKILL.md"):
+            text = path.read_text(encoding="utf-8")
+            if "<skill-dir>" in text:
+                self.assertIn("folder that holds this SKILL.md", text, path.parent.name)
+
+    def test_scripts_run_from_an_installed_copy_in_another_workspace(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            temporary = Path(temporary).resolve()
+            installed = temporary / "cache/storybook-kit/0.0.0"
+            shutil.copytree(PLUGIN, installed, ignore=shutil.ignore_patterns("__pycache__"))
+            workspace = temporary / "other-app"
+            book = workspace / "content/books/test"
+            files = {
+                "project.json": json.dumps(
+                    {
+                        "schema_version": 1,
+                        "id": "test",
+                        "title": "Book",
+                        "artifacts": {
+                            "manuscript": "manuscript.md",
+                            "render_inventory": "inventory.json",
+                        },
+                    }
+                ),
+                "manuscript.md": "# Book\n\n## S01 | Start | A lantern\n\nA lantern glows.\n",
+                "inventory.json": json.dumps(
+                    {
+                        "schema_version": 1,
+                        "assets": [
+                            {"id": "s01", "kind": "scene", "selected": {"image": "assets/s01.png"}}
+                        ],
+                    }
+                ),
+            }
+            for name, content in files.items():
+                (book / name).parent.mkdir(parents=True, exist_ok=True)
+                (book / name).write_text(content, encoding="utf-8")
+            (book / "assets").mkdir()
+            (book / "assets/s01.png").write_bytes(png(4, 3))
+
+            def run(script, *args):
+                return subprocess.run(
+                    [sys.executable, "-B", str(installed / "skills" / script), *args],
+                    cwd=workspace,
+                    capture_output=True,
+                    text=True,
+                    check=False,
+                )
+
+            audit = run("story-review/scripts/audit_project.py", "content/books/test")
+            self.assertEqual(audit.returncode, 0, audit.stdout + audit.stderr)
+            build = run(
+                "story-review/scripts/build_edition.py",
+                "content/books/test",
+                "--external-assets",
+                "--output",
+                "content/books/test/editions/v01",
+            )
+            self.assertEqual(build.returncode, 0, build.stdout + build.stderr)
+            edition = read_json(book / "editions/v01/edition.json")
+            self.assertEqual([scene["id"] for scene in edition["scenes"]], ["S01"])
+            self.assertEqual(edition["scenes"][0]["image"], "images/S01.png")
+            self.assertFalse((ROOT / "content").exists())
+
+
+if __name__ == "__main__":
+    unittest.main()

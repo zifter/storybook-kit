@@ -1,10 +1,16 @@
 schema: spec-driven
 
 context: |
-  Storybook Kit is a Codex plugin (plugins/storybook-kit) of agent skills plus
-  standalone Python 3.11+ scripts for writing and illustrating books.
-  Scripts use only the standard library (Pillow is optional, only for contact
-  sheets) and run from a Kit checkout against library/<book-id>/.
+  Storybook Kit is a Codex and Claude Code plugin (plugins/storybook-kit, MIT)
+  of agent skills plus standalone Python 3.11+ scripts for writing and
+  illustrating books. Scripts use only the standard library (Pillow is optional,
+  only for contact sheets), take the book directory as an argument and run from
+  a Kit checkout or an installed plugin with any working directory; skills name
+  them as <skill-dir>/scripts/<name>.py.
+  Script paths, flags and output fields are a public interface (Libra and
+  ya-place pin a tag or commit): breaking them needs a major version. The
+  version lives in plugins/storybook-kit/plugin.json, is repeated in
+  .claude-plugin/plugin.json and CHANGELOG.md, and releases are tagged vX.Y.Z.
   A book folder is the unit of storage; project.json is its manifest
   (schema_version 1). Studio and other consumers, including the Libra
   website (libra.zifter.dev), read the manifest and editions, so manifest
@@ -16,9 +22,12 @@ context: |
   Skill and reference docs are written in English; agents work with users in
   the reader's language.
   Regressions: python3 -B -m unittest discover -s tests -v
+  CI (GitHub Actions): unit tests on Python 3.11, openspec validate --all
+  --strict, claude plugin validate --strict, gitleaks.
 
 rules:
   proposal:
     - State what stays unchanged for existing books and consumers
   tasks:
     - Include documentation (SKILL.md / references) and regression tests
+    - Include a CHANGELOG.md entry under Unreleased for user-visible changes
