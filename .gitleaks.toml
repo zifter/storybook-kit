@@ -1,0 +1,12 @@
+# gitleaks configuration: the built-in rules plus a narrow allow-list.
+# Run locally with `gitleaks git --config .gitleaks.toml .` and `gitleaks dir --config .gitleaks.toml .`.
+title = "storybook-kit"
+
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Git-ignored caches (only matters for a local `gitleaks dir`)"
+paths = [
+  '''(^|/)(__pycache__|\.venv|node_modules)/''',
+]

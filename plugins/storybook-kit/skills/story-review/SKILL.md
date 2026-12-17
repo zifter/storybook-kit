@@ -5,6 +5,8 @@ description: Check illustrations against the manuscript, art book, and scene cri
 
 # Review illustrations
 
+Scripts are named relative to `<skill-dir>`, the folder that holds this SKILL.md (for example the plugin cache of the host). Run them with that path from the workspace that holds the book, with Python 3.11 or newer: the book path stays relative to your working directory.
+
 Open the images and compare their recorded inputs with the current versions in the [project files](../story-workflow/references/project.md). Record whether each required criterion passes, fails, or cannot be checked, with a specific observation. Look at action, subject state and appearance, key objects, composition, and any reserved text area.
 
 For a library book, run [audit_project.py](scripts/audit_project.py) with its

@@ -2,18 +2,46 @@
 
 **From idea to illustrated story.**
 
-Storybook Kit is a Codex plugin for writing and illustrating short stories, personal memories, and books. Start with an idea or bring a manuscript. Keep the text, visual references, and criteria for each scene together so you can revise a scene without starting the book over.
+Storybook Kit is a Codex and Claude Code plugin for writing and illustrating short stories, personal memories, and books. Start with an idea or bring a manuscript. Keep the text, visual references, and criteria for each scene together so you can revise a scene without starting the book over.
 
 ## Install
+
+Codex:
 
 ```sh
 codex plugin marketplace add zifter/storybook-kit
 codex plugin add storybook-kit@storybook-kit
 ```
 
-Open a new Codex session and select the `story-workflow` skill from Storybook Kit. For local development, run `codex plugin marketplace add .` from the checkout instead of adding the GitHub source.
+Open a new Codex session and select the `story-workflow` skill from Storybook Kit.
 
-The local build and audit commands require Python 3.11 or newer.
+Claude Code:
+
+```text
+/plugin marketplace add zifter/storybook-kit
+/plugin install storybook-kit@storybook-kit
+```
+
+or in one step on Claude Code 2.1.275 or later:
+
+```text
+/plugin install storybook-kit --marketplace zifter/storybook-kit
+```
+
+From a shell, the same is `claude plugin marketplace add zifter/storybook-kit` and
+`claude plugin install storybook-kit@storybook-kit` (add `--scope project` to both to
+record them in the project's `.claude/settings.json`). Restart the session; the seven
+`story-*` skills appear under the `storybook-kit` plugin.
+
+For local development, add the checkout instead of the GitHub source:
+`codex plugin marketplace add .` or `claude plugin marketplace add .`.
+
+The scripts need Python 3.11 or newer and only the standard library (Pillow is
+optional, for contact sheets). Inside the skills, scripts are named
+`<skill-dir>/scripts/<name>.py`, where `<skill-dir>` is the folder that holds the
+skill's `SKILL.md` (in an installed plugin, the host's plugin cache). Run them from
+the workspace that holds the books; nothing assumes a Kit checkout as the working
+directory.
 
 ## Try it
 
@@ -71,7 +99,7 @@ The workflow draws on the scene and reference model developed for Pagecraft and 
 
 ## Verify a book
 
-Run the audit from the Kit checkout. It reports unresolved cast links, scene
+Run the audit from a Kit checkout or an installed plugin. It reports unresolved cast links, scene
 coverage, missing visual references, malformed catalog fields and exact image copies.
 
 ```sh
@@ -106,5 +134,148 @@ python3 plugins/storybook-kit/skills/story-review/scripts/build_edition.py libra
 For a book with translations the same directory also gets `edition.<lang>.json` and
 `index.<lang>.html` per language, all pointing at the one `images/` folder.
 
-Run local regressions with `python3 -B -m unittest discover -s tests -v`.
+## Versions and pinning
+
+The release version is `version` in [`plugins/storybook-kit/plugin.json`](plugins/storybook-kit/plugin.json).
+The Claude Code manifest repeats it, and a test fails when they or the newest
+[CHANGELOG](CHANGELOG.md) entry disagree. Each release is tagged `vX.Y.Z` on `main`
+and has a GitHub release with its changelog entry.
+
+Versions follow semantic versioning. Script paths under
+`plugins/storybook-kit/skills/*/scripts/`, their flags and their output fields are the
+public interface: a new optional flag or field is a minor release, removing or
+renaming one is a major release. The book format stays `schema_version` 1 until a
+breaking change.
+
+Pin the Kit by tag or by commit:
+
+- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.4.0`.
+- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.4.0` (it records
+  `"ref": "v0.4.0"` in the marketplace source; see the ya-place example below). To move
+  to a new release, change the ref and run `claude plugin marketplace update storybook-kit`.
+- Code that runs the scripts: keep a lock file with the repository, tag and commit and
+  check out that commit, as Libra does with `publish/kit.lock.json`:
+
+  ```sh
+  git clone --quiet https://github.com/zifter/storybook-kit "$KIT_DIR"
+  git -C "$KIT_DIR" checkout --quiet v0.4.0   # or the commit from the lock file
+  python3 "$KIT_DIR/plugins/storybook-kit/skills/story-review/scripts/audit_project.py" library/<book-id>
+  ```
+
+  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.4.0`.
+
+The scripts are command-line tools, not an importable Python package: call them as
+processes and read their JSON output and the files they write.
+
+## Use from another project
+
+A project can use the Kit in three ways, which combine:
+
+1. **As an agent plugin.** Install it for the project's agents (Codex, Claude Code) as
+   in [Install](#install). The agent keeps books wherever the project says (tell it in
+   `AGENTS.md`), for example `content/library/<book-id>/`.
+2. **As pinned scripts called from code.** A build or import script checks out a
+   pinned Kit and runs `audit_project.py` and `build_edition.py --external-assets`,
+   then reads `edition.json` (and `edition.<lang>.json` for translations) plus the
+   `images/` folder. That JSON is the contract; the project converts it to its own
+   format.
+3. **Image generation stays on the author's machine.** The Kit uses whatever image
+   backend the agent can reach (see [Generate images](plugins/storybook-kit/skills/story-imagegen/SKILL.md)).
+   CI and deployed apps only build editions from images already selected.
+
+### ya-place
+
+[ya-place](https://github.com/zifter/ya-place) is a Cloudflare Worker + React PWA.
+Its agents are Claude Code (`CLAUDE.md` → `AGENTS.md`) and Codex. Its reader shows
+TypeScript editions from `worker/editions/<id>.ts` (`ReaderEdition` in
+`shared/book-reader.ts`: ru/en title and credit, chapters, pages with an `id`, ru/en
+`text` and `description`) with art in `public/_book-art/<id>/`: `cover.jpg`,
+`cover.webp` and `<page-id>.webp`. The Vite build fails without both languages and
+every image. These steps are made in ya-place, through its own OpenSpec change:
+
+1. **Plugin for the project's agents, pinned.** From the repository root:
+
+   ```sh
+   claude plugin marketplace add zifter/storybook-kit#v0.4.0 --scope project
+   claude plugin install storybook-kit@storybook-kit --scope project
+   ```
+
+   This writes `.claude/settings.json` (commit it, so every Claude Code session in the
+   repository is offered the plugin after the trust prompt):
+
+   ```json
+   {
+     "extraKnownMarketplaces": {
+       "storybook-kit": {
+         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.4.0" }
+       }
+     },
+     "enabledPlugins": { "storybook-kit@storybook-kit": true }
+   }
+   ```
+
+   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.4.0`
+   and `codex plugin add storybook-kit@storybook-kit`.
+2. **Where books live.** Working books in `content/library/<book-id>/` (Kit book
+   format, committed; images are stored once by content hash). The deployable
+   output stays where it is now: `worker/editions/<book-id>.ts` and
+   `public/_book-art/<book-id>/`. Add to `AGENTS.md`: "Books are written with the
+   Storybook Kit plugin in `content/library/<book-id>/`; primary language `ru` with an
+   `en` translation; import with `npm run book:import -- <book-id>`."
+3. **Languages.** Create each book with `language: "ru"` and a
+   [translation](plugins/storybook-kit/skills/story-workflow/references/project.md#translations)
+   `en` (or the other way round). The Kit keeps the same scene IDs in both; the
+   reader needs both texts on every page.
+4. **Image backend.** From Claude Code: `generate.py --backend codex-cli` (the Codex
+   CLI is installed and logged in on the author's Mac); from Codex: its built-in image
+   tool. `--backend openai` needs `OPENAI_API_KEY` in the shell, never in `.dev.vars`
+   or Worker secrets. No generation runs in CI or in the Worker.
+5. **Pinned scripts for the import.** Add `scripts/storybook-kit.lock.json`:
+
+   ```json
+   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.4.0", "commit": "<commit of v0.4.0>" }
+   ```
+
+   and `scripts/import-book.mjs <book-id>` (with `"book:import": "node scripts/import-book.mjs"`
+   in `package.json`) that:
+   - uses `$STORYBOOK_KIT_DIR` if set, otherwise clones the lock's repository into a
+     temporary folder and checks out `commit`;
+   - runs `python3 <kit>/plugins/storybook-kit/skills/story-review/scripts/audit_project.py content/library/<id>`
+     and stops on a non-zero exit (Python 3.11+, for example `/opt/homebrew/bin/python3`
+     or `uv run --python 3.12 python`);
+   - runs `build_edition.py content/library/<id> --external-assets --output <new temp dir>`;
+   - reads `edition.json` (ru) and `edition.en.json`, checks that both list the same
+     scene IDs, and writes `worker/editions/<id>.ts`: `id`, `title` and `credit` from
+     both files, one chapter per run of consecutive scenes with the same `heading`
+     (chapter title = heading), one page per scene with `id` = scene ID, `text` =
+     `paragraphs` joined by a blank line and `description` = `alt`;
+   - converts `images/<SceneID>.*` to `public/_book-art/<id>/<SceneID>.webp`
+     (`cwebp -q 82`, from Homebrew `webp`) and the book's cover (`artifacts.cover` in
+     `content/library/<id>/project.json`) to `cover.webp` and `cover.jpg`
+     (`sips -s format jpeg`);
+   - adds the edition to `worker/editions/catalog.ts` if it is new.
+
+   Scene IDs become page IDs, so reader bookmarks survive re-imports and redraws.
+6. **Checks.** `npm test` and `npm run build` already validate the imported edition.
+   CI does not need the Kit: it builds from the committed `.ts` and images.
+
+## Release (maintainers)
+
+1. In the PR: bump `version` in `plugins/storybook-kit/plugin.json` and
+   `plugins/storybook-kit/.claude-plugin/plugin.json`, move the `Unreleased` notes in
+   `CHANGELOG.md` under the new version, and run the checks below.
+2. After the merge: `git tag -a vX.Y.Z <merge-commit> -m vX.Y.Z && git push origin vX.Y.Z`,
+   then `gh release create vX.Y.Z --title vX.Y.Z --notes-file <the changelog entry>`.
+
+## Development
+
+Run local regressions with `python3 -B -m unittest discover -s tests -v` (Python 3.11+),
+specs with `npx -y @fission-ai/openspec@2.4.0 validate --all --strict`, and manifests
+with `claude plugin validate --strict .` and `claude plugin validate --strict plugins/storybook-kit`.
+CI runs the same checks and a gitleaks scan on every pull request.
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`.
+
+## License
+
+[MIT](LICENSE) © zifter
+

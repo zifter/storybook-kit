@@ -13,10 +13,12 @@ with `--require-references` to check scene coverage, visible-state references an
 
 ## Compose the prompt from the project files
 
+Scripts are named relative to `<skill-dir>`, the folder that holds this SKILL.md (for example the plugin cache of the host). Run them with that path from the workspace that holds the book, with Python 3.11 or newer: the book path stays relative to your working directory.
+
 Run [compose_prompt.py](scripts/compose_prompt.py) for the scenes instead of writing prompts by hand:
 
 ```sh
-python3 scripts/compose_prompt.py <book> S01 S02 --generator codex-imagegen
+python3 <skill-dir>/scripts/compose_prompt.py <book> S01 S02 --generator codex-imagegen
 ```
 
 It reads the scene spec's `## Render brief`, `## Must show` and `## Must not show`

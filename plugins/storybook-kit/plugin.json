@@ -1,12 +1,13 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
   "name": "storybook-kit",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "From idea to illustrated story.",
   "author": {
     "name": "zifter"
   },
   "repository": "https://github.com/zifter/storybook-kit",
+  "license": "MIT",
   "extensions": {
     "com.openai": {
       "interface": {

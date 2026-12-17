@@ -19,7 +19,7 @@ The response's `x-request-id` is stored in the receipt as `request_id`.
 `--backend command` runs a local program per job:
 
 ```sh
-python3 scripts/generate.py <book> --backend command --limit 4 \
+python3 <skill-dir>/scripts/generate.py <book> --backend command --limit 4 \
   --command 'my-image-tool --prompt-file {prompt} --out {output} {inputs}'
 ```
 

@@ -16,8 +16,8 @@ codex login status
 Then run the plan:
 
 ```sh
-python3 scripts/generate.py <book> --backend codex-cli --limit <n> --jobs 4 --dry-run
-python3 scripts/generate.py <book> --backend codex-cli --limit <n> --jobs 4
+python3 <skill-dir>/scripts/generate.py <book> --backend codex-cli --limit <n> --jobs 4 --dry-run
+python3 <skill-dir>/scripts/generate.py <book> --backend codex-cli --limit <n> --jobs 4
 ```
 
 Run the real batch with Bash `run_in_background` and wait for the completion
@@ -32,7 +32,7 @@ absolute output path in the message.
 ## 2. OpenAI Images API
 
 With `OPENAI_API_KEY` in the environment:
-`python3 scripts/generate.py <book> --backend openai --limit <n>`. Settings in the
+`python3 <skill-dir>/scripts/generate.py <book> --backend openai --limit <n>`. Settings in the
 job (`model`, `size`, `quality`) are passed through; reference images go to the
 edits endpoint. See [API and custom tools](api.md).
 
@@ -48,6 +48,6 @@ closer review.
 ## Looking at results
 
 Do not open dozens of full PNG files one by one. Build a sheet first:
-`python3 ../story-review/scripts/contact_sheet.py <book> --candidates --output <scratch>/sheet.jpg`,
+`python3 <skill-dir>/../story-review/scripts/contact_sheet.py <book> --candidates --output <scratch>/sheet.jpg`,
 read it, then open full-size crops only where a check needs detail (a small prop,
 eyes in the bushes, what a window shows).

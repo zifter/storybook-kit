@@ -11,6 +11,8 @@ This stage turns planned jobs into images. It does not decide what to draw: the
 
 ## 1. Pick the backend for this agent
 
+Scripts are named relative to `<skill-dir>`, the folder that holds this SKILL.md (for example the plugin cache of the host). Run them with that path from the workspace that holds the book, with Python 3.11 or newer: the book path stays relative to your working directory.
+
 Read the guide for the agent you are running in before the first call:
 
 | Agent | Default backend | Guide |
@@ -40,7 +42,7 @@ If no backend is available, stop at the composed prompts, mark the scenes
    two to five minutes per image from Codex or the Images API. Run long batches
    in the background and wait for the completion notice instead of polling.
 3. After every batch, build a review sheet and look at it before the next batch:
-   `python3 ../story-review/scripts/contact_sheet.py <book> --candidates --output <sheet>.jpg`.
+   `python3 <skill-dir>/../story-review/scripts/contact_sheet.py <book> --candidates --output <sheet>.jpg`.
    A batch with a shared defect (wrong background, wrong time of day) is fixed
    in the world register or the spec, recomposed, and only then regenerated.
 
@@ -54,9 +56,9 @@ When an image comes from a tool the script does not drive (the agent's own image
 tool, an MCP server, a file the user supplied):
 
 ```sh
-python3 scripts/record_attempt.py <book> s05 --show                  # prompt and inputs to attach, in order
-python3 scripts/record_attempt.py <book> s05 --image <file> --backend <tool-name>
-python3 scripts/record_attempt.py <book> s05 --failed "<reason>"      # refusals and errors count too
+python3 <skill-dir>/scripts/record_attempt.py <book> s05 --show                  # prompt and inputs to attach, in order
+python3 <skill-dir>/scripts/record_attempt.py <book> s05 --image <file> --backend <tool-name>
+python3 <skill-dir>/scripts/record_attempt.py <book> s05 --failed "<reason>"      # refusals and errors count too
 ```
 
 Never retry a call whose outcome is unknown before checking whether it produced
