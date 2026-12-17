@@ -106,6 +106,11 @@ coverage, missing visual references, malformed catalog fields and exact image co
 python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py library/<book-id>
 ```
 
+It prints a JSON report. A script that only needs the verdict adds `--quiet` (`-q`): it
+prints `audit passed: 0 problems` or `audit failed: N problems` and one
+`<section>: <problem>` line per problem, with the same exit code (0 passed, 1 failed).
+`--json` asks for the full report explicitly; it is the default.
+
 Before publishing a book to a catalog such as Libra, add `--require-catalog`. It requires
 the [catalog fields](plugins/storybook-kit/skills/story-workflow/references/catalog.md)
 `genre`, `age`, `language` and `summary` in `project.json` and a raster `cover`.
@@ -149,20 +154,20 @@ breaking change.
 
 Pin the Kit by tag or by commit:
 
-- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.4.0`.
-- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.4.0` (it records
-  `"ref": "v0.4.0"` in the marketplace source; see the ya-place example below). To move
+- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.5.0`.
+- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.5.0` (it records
+  `"ref": "v0.5.0"` in the marketplace source; see the ya-place example below). To move
   to a new release, change the ref and run `claude plugin marketplace update storybook-kit`.
 - Code that runs the scripts: keep a lock file with the repository, tag and commit and
   check out that commit, as Libra does with `publish/kit.lock.json`:
 
   ```sh
   git clone --quiet https://github.com/zifter/storybook-kit "$KIT_DIR"
-  git -C "$KIT_DIR" checkout --quiet v0.4.0   # or the commit from the lock file
+  git -C "$KIT_DIR" checkout --quiet v0.5.0   # or the commit from the lock file
   python3 "$KIT_DIR/plugins/storybook-kit/skills/story-review/scripts/audit_project.py" library/<book-id>
   ```
 
-  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.4.0`.
+  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.5.0`.
 
 The scripts are command-line tools, not an importable Python package: call them as
 processes and read their JSON output and the files they write.
@@ -196,7 +201,7 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 1. **Plugin for the project's agents, pinned.** From the repository root:
 
    ```sh
-   claude plugin marketplace add zifter/storybook-kit#v0.4.0 --scope project
+   claude plugin marketplace add zifter/storybook-kit#v0.5.0 --scope project
    claude plugin install storybook-kit@storybook-kit --scope project
    ```
 
@@ -207,14 +212,14 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
    {
      "extraKnownMarketplaces": {
        "storybook-kit": {
-         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.4.0" }
+         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.5.0" }
        }
      },
      "enabledPlugins": { "storybook-kit@storybook-kit": true }
    }
    ```
 
-   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.4.0`
+   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.5.0`
    and `codex plugin add storybook-kit@storybook-kit`.
 2. **Where books live.** Working books in `content/library/<book-id>/` (Kit book
    format, committed; images are stored once by content hash). The deployable
@@ -233,14 +238,14 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 5. **Pinned scripts for the import.** Add `scripts/storybook-kit.lock.json`:
 
    ```json
-   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.4.0", "commit": "<commit of v0.4.0>" }
+   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.5.0", "commit": "<commit of v0.5.0>" }
    ```
 
    and `scripts/import-book.mjs <book-id>` (with `"book:import": "node scripts/import-book.mjs"`
    in `package.json`) that:
    - uses `$STORYBOOK_KIT_DIR` if set, otherwise clones the lock's repository into a
      temporary folder and checks out `commit`;
-   - runs `python3 <kit>/plugins/storybook-kit/skills/story-review/scripts/audit_project.py content/library/<id>`
+   - runs `python3 <kit>/plugins/storybook-kit/skills/story-review/scripts/audit_project.py content/library/<id> --quiet`
      and stops on a non-zero exit (Python 3.11+, for example `/opt/homebrew/bin/python3`
      or `uv run --python 3.12 python`);
    - runs `build_edition.py content/library/<id> --external-assets --output <new temp dir>`;

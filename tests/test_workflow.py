@@ -484,6 +484,65 @@ class WorkflowTests(unittest.TestCase):
             json.loads(result.stdout)["graph"]["visible_without_reference"],
             [{"scene": "S01", "character": "a", "state": "default"}],
         )
+        quiet = self.cli(
+            "story-review", "audit_project.py", "--require-references", "--quiet"
+        )
+        self.assertEqual(quiet.returncode, 1)
+        self.assertEqual(
+            quiet.stdout.splitlines(),
+            [
+                "audit failed: 1 problem",
+                "references: S01: a/default is visible without an art-book reference",
+            ],
+        )
+
+    def test_quiet_audit_prints_summary_and_problems_with_the_same_exit_code(self):
+        graph = self.graph_fixture()
+        self.write("cast.json", graph)
+        quiet = self.cli("story-review", "audit_project.py", "--quiet")
+        self.assertEqual(quiet.returncode, 0, quiet.stderr)
+        self.assertEqual(quiet.stdout, "audit passed: 0 problems\n")
+        self.assertEqual(quiet.stderr, "")
+        graph["scenes"]["S99"] = graph["scenes"].pop("S02")
+        self.write("cast.json", graph)
+        self.write("cover.gif", b"GIF89a")
+        self.write(
+            "project.json",
+            {
+                "schema_version": 1,
+                "id": "test",
+                "title": "Book",
+                "genre": "animals",
+                "artifacts": {
+                    "manuscript": "story.md",
+                    "characters": "cast.json",
+                    "cover": "cover.gif",
+                },
+            },
+        )
+        full = self.cli("story-review", "audit_project.py", "--require-catalog")
+        explicit = self.cli(
+            "story-review", "audit_project.py", "--require-catalog", "--json"
+        )
+        for flag in ("--quiet", "-q"):
+            quiet = self.cli("story-review", "audit_project.py", "--require-catalog", flag)
+            self.assertEqual(quiet.returncode, full.returncode)
+            self.assertEqual(quiet.returncode, 1)
+            lines = quiet.stdout.splitlines()
+            report = json.loads(full.stdout)
+            expected = [
+                f"{section}: {problem}"
+                for section in ("graph", "catalog")
+                for problem in report[section]["problems"]
+            ]
+            self.assertEqual(lines[0], f"audit failed: {len(expected)} problems")
+            self.assertEqual(lines[1:], expected)
+            self.assertIn("graph: Missing scene in character register: S02", lines)
+            self.assertIn("catalog: missing catalog field: summary", lines)
+        self.assertEqual(explicit.returncode, full.returncode)
+        self.assertEqual(explicit.stdout, full.stdout)
+        both = self.cli("story-review", "audit_project.py", "--json", "--quiet")
+        self.assertEqual(both.returncode, 2)
 
     def test_store_reuses_identical_images_across_attempts(self):
         jpeg = b"\xff\xd8generated image bytes\xff\xd9"

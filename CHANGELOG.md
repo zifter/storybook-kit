@@ -7,6 +7,17 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-17
+
+### Added
+
+- `audit_project.py --quiet` (`-q`) for scripts that call the audit, such as ya-place's
+  `npm run book:import`: it prints one line `audit passed: 0 problems` or
+  `audit failed: N problems`, then one `<section>: <problem>` line per problem.
+  `--json` names the full JSON report, which stays the default; the two are mutually
+  exclusive. The exit code is the same in both modes, and without a flag the output is
+  unchanged, so Libra's pinned `--require-catalog` run keeps working.
+
 ## [0.4.0] - 2026-12-17
 
 ### Added
@@ -35,5 +46,6 @@ Last version before release tags; pinned by commit (for example by Libra).
   `schema_version` 1), catalog metadata, translations, and the self-contained and
   `--external-assets` edition builds.
 
-[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.4.0

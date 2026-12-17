@@ -20,6 +20,9 @@ book to a catalog such as Libra to also require all of them. Its `translations`
 section checks every language of a translated book: a valid, distinct language
 tag, a title, a manuscript with the primary scene IDs in the same order, the
 translation's own registers, and with `--require-catalog` its summary.
+The full JSON report is the default (`--json`); `--quiet` prints only a summary
+line (`audit passed: 0 problems` or `audit failed: N problems`) and one
+`<section>: <problem>` line per problem, with the same exit code.
 
 ## Check each batch against its checks
 
