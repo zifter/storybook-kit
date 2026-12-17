@@ -7,6 +7,26 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-17
+
+### Added
+
+- Storybook Studio in `plugins/storybook-kit/studio/`: a local web app (127.0.0.1 only)
+  over a library of books. Start it with
+  `uv run plugins/storybook-kit/studio/studio.py --library <dir>` (default `./library`);
+  dependencies are pinned in the script and `studio.py.lock`. It shows the library, each
+  book's sections, text with comments and paragraph edits saved as new versions, the
+  art-book board with style selection and comments, characters and the HTML editions.
+- Render variants in Studio: per scene, every recorded receipt with its image, status,
+  style, inputs and prompt, next to the scene spec and the selected image. Selecting a
+  variant writes `selected: {image, attempt}` to the render inventory (creating
+  `artbook/render-inventory.json` if the book has none), which `build_edition.py` uses;
+  a comment on a variant goes to `studio/comments.json` with the receipt as `artifact`.
+- Language switch in Studio's manuscript and reading views for books with
+  `translations`; editing a translation saves `vNN.<lang>.md` and updates its entry.
+- `story-studio` skill, so an agent can start Studio when asked to "open Studio".
+- CI job running the Studio server tests on Python 3.11 with the locked dependencies.
+
 ## [0.5.0] - 2026-12-17
 
 ### Added
@@ -46,6 +66,7 @@ Last version before release tags; pinned by commit (for example by Libra).
   `schema_version` 1), catalog metadata, translations, and the self-contained and
   `--external-assets` edition builds.
 
-[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.6.0
 [0.5.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.4.0

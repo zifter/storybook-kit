@@ -58,12 +58,13 @@ You can also start with an existing chapter and ask for illustration placements 
 | [Render](plugins/storybook-kit/skills/story-render/SKILL.md) | Prompts and render jobs composed from the registers, the spec and the selected style. |
 | [Generate images](plugins/storybook-kit/skills/story-imagegen/SKILL.md) | Images from the generator the current agent can reach (Codex, Codex CLI from Claude Code, OpenAI API, a custom command), with a receipt per call. |
 | [Review](plugins/storybook-kit/skills/story-review/SKILL.md) | Checks against the scene brief, selected illustrations, and assembly when requested. |
+| [Storybook Studio](plugins/storybook-kit/skills/story-studio/SKILL.md) | A local web app to read, compare and review every book in a library. |
 
 ## How it works
 
 The workflow creates `library/<book-id>/project.json` and keeps each book’s working files
-in that folder. Storybook Studio can open the same `library/` directory and
-list drafts alongside finished editions. See [library discovery](plugins/storybook-kit/skills/story-workflow/references/project.md#library-discovery).
+in that folder. [Storybook Studio](#storybook-studio) opens the same `library/` directory and
+lists drafts alongside finished editions. See [library discovery](plugins/storybook-kit/skills/story-workflow/references/project.md#library-discovery).
 
 Before rendering the series, review actual references and a representative scene study at reading size and as a thumbnail. In review, look at frames side by side in reading order to catch changes in faces, props, setting and visual density.
 
@@ -96,6 +97,49 @@ python3 plugins/storybook-kit/skills/story-review/scripts/contact_sheet.py libra
 ```
 
 The workflow draws on the scene and reference model developed for Pagecraft and on [storybook-generator](https://github.com/weaiw/storybook-generator-skill) and [draw-a-picturebook](https://github.com/unliftedq/skills/tree/main/skills/draw-a-picturebook).
+
+## Storybook Studio
+
+Studio is the Kit's visualisation and debugging tool for the book-making process: a
+local web app over a library folder. It shows each book's manuscript, brief, references
+and guidelines, the art-book board, characters, every render variant of each scene and
+the editions, in every language of the book. It reads the book folders in place and
+writes back only in the Kit's own formats:
+
+- **Comments** on the book, a text passage, a scene or a render variant go to
+  `studio/comments.json`.
+- **Edit text** saves a paragraph change as a new version next to the file
+  (`manuscript/v03.md`, `manuscript/v03.ru.md`) and moves the pointer in `project.json`.
+- **Art book**: the selected style and card comments go to `artbook/reviews/<version>.json`.
+- **Render variants**: per scene, the scene spec and the selected image side by side with
+  every attempt the Kit recorded (`renders/<job>/attempts/vNN.json` receipts, linked to
+  their `scenes/<ID>/attempts/vNN/` composition and inputs). *Select this variant* points
+  the scene in the render inventory at that receipt's image, so the next
+  `build_edition.py` uses it; older attempts stay.
+- **Languages**: a book with `translations` gets a language switch on the manuscript and
+  the reading view.
+
+Studio needs [uv](https://docs.astral.sh/uv/) and Python 3.11+; its dependencies are
+pinned in `plugins/storybook-kit/studio/studio.py` (with `studio.py.lock`) and installed
+by uv on the first run. It listens on `127.0.0.1` only and has no authentication.
+
+From a checkout of this repository, for a library in the current directory:
+
+```sh
+uv run plugins/storybook-kit/studio/studio.py                 # ./library
+```
+
+For another project, point it at that project's library (from a Kit checkout or from
+the installed plugin folder):
+
+```sh
+uv run /path/to/storybook-kit/plugins/storybook-kit/studio/studio.py \
+  --library /path/to/ya-place/content/library --port 8780 --open
+```
+
+Then open <http://127.0.0.1:8780/>. An agent with the plugin installed starts it when
+asked to "open Studio" through the [story-studio](plugins/storybook-kit/skills/story-studio/SKILL.md)
+skill.
 
 ## Verify a book
 
@@ -275,6 +319,8 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 ## Development
 
 Run local regressions with `python3 -B -m unittest discover -s tests -v` (Python 3.11+),
+Studio server tests with
+`uv run --no-project --python 3.11 --with-requirements <(uv export --script plugins/storybook-kit/studio/studio.py --no-hashes) --with httpx==0.28.1 python -B -m unittest discover -s tests/studio -v`,
 specs with `npx -y @fission-ai/openspec@2.4.0 validate --all --strict`, and manifests
 with `claude plugin validate --strict .` and `claude plugin validate --strict plugins/storybook-kit`.
 CI runs the same checks and a gitleaks scan on every pull request.
