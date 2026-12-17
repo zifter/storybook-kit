@@ -102,5 +102,5 @@ GitHub Actions SHALL run on every pull request and on pushes to `main`: the unit
 
 #### Scenario: Libra keeps the JSON report
 
-- **WHEN** Libra runs `audit_project.py <book> --require-catalog` without an output flag from a checkout of `v0.4.1`
+- **WHEN** Libra runs `audit_project.py <book> --require-catalog` without an output flag from a checkout of `v0.5.0`
 - **THEN** stdout is the same JSON report as from `v0.4.0` and the exit code is the same

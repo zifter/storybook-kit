@@ -13,7 +13,7 @@
 ## 3. Docs and version
 
 - [x] 3.1 Document `--quiet` and `--json` in `story-review/SKILL.md` and the README (ya-place import step)
-- [x] 3.2 Bump the version to `0.4.1` in both plugin manifests; add the `0.4.1` entry to `CHANGELOG.md`
+- [x] 3.2 Bump the version to `0.5.0` in both plugin manifests; add the `0.5.0` entry to `CHANGELOG.md`
 
 ## 4. Verification and archive
 
@@ -22,4 +22,4 @@
 
 ## Workflow follow-up
 
-- After merge: tag `v0.4.1` on the merge commit and publish a GitHub release with the changelog entry.
+- After merge: tag `v0.5.0` on the merge commit and publish a GitHub release with the changelog entry.

@@ -7,7 +7,7 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
-## [0.4.1] - 2026-12-17
+## [0.5.0] - 2026-12-17
 
 ### Added
 
@@ -46,6 +46,6 @@ Last version before release tags; pinned by commit (for example by Libra).
   `schema_version` 1), catalog metadata, translations, and the self-contained and
   `--external-assets` edition builds.
 
-[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.4.1...HEAD
-[0.4.1]: https://github.com/zifter/storybook-kit/releases/tag/v0.4.1
+[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.4.0

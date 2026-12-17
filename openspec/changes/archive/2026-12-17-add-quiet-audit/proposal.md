@@ -19,7 +19,7 @@ lines that matter.
 - The exit code does not depend on the output mode: 0 when the audit passes,
   1 when it finds problems or cannot read the project (that message still goes
   to stderr), 2 for invalid arguments.
-- Version 0.4.1, with a `CHANGELOG.md` entry; README shows `--quiet` for the
+- Version 0.5.0, with a `CHANGELOG.md` entry; README shows `--quiet` for the
   ya-place import.
 
 ## Unchanged
@@ -35,4 +35,4 @@ lines that matter.
 - Code: `plugins/storybook-kit/skills/story-review/scripts/audit_project.py`.
 - Docs: `story-review/SKILL.md`, README, `CHANGELOG.md`.
 - Specs: `kit-distribution` gains a requirement for the quiet audit output.
-- Consumers: ya-place may add `--quiet` once it pins `v0.4.1`.
+- Consumers: ya-place may add `--quiet` once it pins `v0.5.0`.
