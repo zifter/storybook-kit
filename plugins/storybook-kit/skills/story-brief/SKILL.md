@@ -36,11 +36,15 @@ with concrete options and your suggestion, for example:
 - **Who is in the story, all of them?** List the cast (for a family story: is Mum in
   it? a sibling, a grandparent, a pet?). "Maybe" is not an answer: ask until the cast
   is fixed, because a person added later changes the text and every picture.
-- **Should the characters look like real people, drawn from photos?** If yes: who,
-  and their relative heights (who comes up to whose shoulder). Ask for the photos
-  before the art book; they stay private, outside the book folder and any
-  repository, and you record only where the owner keeps them. If no, the characters
-  are generic.
+- **Should the characters look like real people, drawn from photos?** Ask separately:
+  should the person be recognisable, or only inspire an agreed fictional design? Who
+  may allow each photo to be used (for a child, a parent or guardian), and do they
+  agree? Which image generators may receive it? Relative heights (who comes up to
+  whose shoulder). Ask for the photos before the art book; they stay private,
+  outside the book folder, any repository and every reader edition, and you record
+  only where the owner keeps them, the consent and the allowed backends. **Stop
+  before using a photo while any of this is open;** offer a fictional design
+  instead. If no, the characters are generic.
 - Tone, and anything to avoid (fears, topics, words)?
 - Languages: one book, or one book in several languages with a language switch?
   Which language is primary (written first)? Several languages are always one book
@@ -65,20 +69,29 @@ the approved sheets carry the likeness from then on
 
 Write `brief/vNN.md` (the next free number; never overwrite) in the [brief
 format](references/brief.md) with `Status: draft` and every remaining question under
-`## Open questions`. Point `artifacts.brief` in `project.json` at it and fill the
-[catalog fields](../story-workflow/references/catalog.md) `genre`, `age` and
-`language` from it.
+`## Open questions`. Point `artifacts.brief` in `project.json` at it. The
+[catalog fields](../story-workflow/references/catalog.md) are filled only from the
+confirmed version.
 
 ## 3. Confirm
 
 Show the brief to the owner as a short list and ask for corrections. When every
 question is answered, write the answers into a new version with
-`Status: confirmed <YYYY-MM-DD>` and `## Open questions` containing `- none`. Then
-check it:
+`Status: confirmed <YYYY-MM-DD>` and `## Open questions` containing `- none`.
+Show the owner the conditions the brief applies (`journey`, `bedtime`, `real-place`,
+`franchise`, `retelling`) and record the confirmed set in `Conditions`; the keyword
+inference only reads English and Russian. Record `Text: supplied` for the owner's own
+text, and any translation language the owner wants later in `Deferred languages`.
+Check the new file by its path, then move `artifacts.brief` to it and fill `genre`,
+`age` and `language`:
 
 ```sh
+python3 <skill-dir>/../story-write/scripts/story_check.py brief library/<book-id>/brief/vNN.md
 python3 <skill-dir>/../story-write/scripts/story_check.py brief library/<book-id>
 ```
+
+The second run checks that the book resolves to that file; a report later names a
+pointer left at an older version as not ready.
 
 It fails on a missing or unanswered field (`?`, `TBD`, `ask`, `later`, `уточню`,
 empty), an open question, a status other than `confirmed <YYYY-MM-DD>`, a language

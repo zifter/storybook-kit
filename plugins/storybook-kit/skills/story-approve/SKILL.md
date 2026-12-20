@@ -37,8 +37,13 @@ new version, run the self-review again and show the full text again.
 When the owner approves, record it for the current manuscript:
 
 ```sh
-python3 <skill-dir>/scripts/approval.py record library/<book-id> --by owner --note "<what the owner said>"
+python3 <skill-dir>/scripts/approval.py record library/<book-id> --by owner --expect <text_sha256> --note "<what the owner said>"
 ```
+
+`--expect` is the `text_sha256` of the report you showed (`checks/manuscript-vNN.json`):
+the record refuses when the words changed since, for example after an edit in
+Studio, so the owner never approves words they did not see. `--by` defaults to
+`owner`; `--date` must be a real calendar date.
 
 `--by` is how the owner wants to be named (`owner` by default; no contact details).
 It writes:
@@ -57,7 +62,14 @@ It writes:
 
 For a translation, add `--language <tag>`: the approval goes into that entry of
 `translations`. The script warns when there is no check report for the text or the
-report has failed rules; the owner's approval still counts, but say so. When the
+report has failed rules, or when the report is stale because the brief, outline,
+setting, concepts or review changed after it (it then links no report). The owner's
+approval still counts for the owner's decision, but **publication needs a current
+passing check**: `audit_project.py --require-approval` fails for an approved text
+whose check report is missing, failed or stale, unless the brief says
+`Text: supplied`. A translation's approval also records the primary's words
+(`source_text_sha256`); when the primary's words change, the translation's approval
+becomes stale until it is compared and approved again. When the
 owner keeps a result the rules fail (a text a little longer than the read-aloud
 time), record an [owner override](../story-write/references/story-rules.md#owner-overrides)
 in the review file and rerun the report first: the approval then lists the
@@ -70,12 +82,17 @@ book](../story-artbook/SKILL.md), [rendering](../story-render/SKILL.md) or
 [generating images](../story-imagegen/SKILL.md), run:
 
 ```sh
-python3 <skill-dir>/scripts/approval.py check library/<book-id> --primary
+python3 <skill-dir>/scripts/approval.py check library/<book-id>
 ```
 
-It exits 0 only when the primary manuscript is approved and unchanged since. On any
-other status (`missing`, `stale`, `invalid`), stop and come back here. Without
-`--primary` it checks every language; `--quiet` prints one line per text.
+It exits 0 only when every text is approved and unchanged since, including every
+translation language the confirmed brief asks for: a requested language with no
+translation is `missing`. A language the owner deferred is listed in the brief's
+`Deferred languages` and is skipped. On any other status (`missing`, `stale`,
+`invalid`), stop and come back here. `--primary` checks only the primary text (for a
+study while translation is still under way); `--language` names the languages to
+check, and a named language without a text is `missing`; `--quiet` prints one line
+per text.
 
 The project audit reports the same: its `approval` section is `approved`,
 `partial`, `missing`, `stale` or `invalid`; a stale or malformed approval fails the

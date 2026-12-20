@@ -34,7 +34,8 @@ record them in the project's `.claude/settings.json`). Restart the session; the 
 `story-*` skills appear under the `storybook-kit` plugin.
 
 For local development, add the checkout instead of the GitHub source:
-`codex plugin marketplace add .` or `claude plugin marketplace add .`.
+`codex plugin marketplace add ./` or `claude plugin marketplace add ./` (with the slash: a bare
+`.` is not read as a local path by Claude Code).
 
 The scripts need Python 3.11 or newer and only the standard library (Pillow is
 optional, for contact sheets). Check with `python3 --version`: on an older Python
@@ -90,7 +91,7 @@ book folder:
    choose or merge, then a beat sheet with scenes, pages and the word budget. Names
    invented here go into a new brief version.
 4. **Write and self-review** (`manuscript/vNN.md`, `checks/`): the draft is checked
-   against 25 [story rules](plugins/storybook-kit/skills/story-write/references/story-rules.md):
+   against 26 [story rules](plugins/storybook-kit/skills/story-write/references/story-rules.md):
    the brief's plot type, age-appropriate words and sentences, a child hero who
    chooses and solves, progress beats for a journey, read-aloud rhythm with dialogue
    and a refrain, no real fear, a kind resolution, a calm landing at bedtime, the
@@ -102,7 +103,9 @@ book folder:
 5. **Approve**: the owner reads the full text; the approval is recorded in
    `project.json` and every illustration stage checks it first.
 6. **Translate** (`manuscript/vNN.<lang>.md`): the same scenes, names, rhythm and
-   length in each other language, checked and approved.
+   length in each other language, read side by side with the primary in a bilingual
+   review (meaning, facts, names, boundaries, rhythm, landing), checked and approved.
+   A translation's approval goes stale when the primary's words change.
 
 Illustration starts with the cast: a turnaround sheet per character (front,
 three-quarter both sides, profile, back, face close-up), an expression sheet per main
@@ -280,7 +283,10 @@ python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py libra
 
 It also reports the `approval` section: a stale or malformed manuscript approval
 fails the audit, and `--require-approval` fails on any text the owner has not
-approved (use it before publishing). A book without an approval only gets a warning
+approved, on an approved text without a current passing check, and on a language the
+brief asks for that has no translation (use it before publishing).
+`--require-references` also fails on a link to a missing character card, a scene with
+no cast and no reason, and a missing world register. A book without an approval only gets a warning
 when render receipts exist, so existing books pass as before. It also warns when the
 owner approved over failed rules or with overrides, when renders predate the
 approval, and when the approved cast sheets have changed.

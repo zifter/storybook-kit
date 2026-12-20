@@ -189,6 +189,53 @@ class SkillPathTests(unittest.TestCase):
         self.assertIn("audit_project.py: Storybook Kit needs Python 3.11 or newer", done.stderr)
         self.assertNotIn("Traceback", done.stderr)
 
+    def test_story_rules_reference_and_data_agree_exactly(self):
+        """Drift: the Markdown table and story-rules.json list the same rules, in order,
+        with the same fields and titles, and every rule ID the docs mention exists."""
+        rules = json.loads((SKILLS / "story-write/references/story-rules.json").read_text(encoding="utf-8"))["rules"]
+        text = (SKILLS / "story-write/references/story-rules.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| (R\d\d) \| `([^`]+)` \| (\w+) \| (\w+) \| ([\w-]+) \| (.+?) \|$", text, re.MULTILINE)
+        self.assertEqual(rows, [(r["id"], r["key"], r["check"], r["severity"], r["applies"], r["title"]) for r in rules])
+        self.assertEqual(len({r["id"] for r in rules}), len(rules))
+        self.assertEqual(len({r["key"] for r in rules}), len(rules))
+        ids = {r["id"] for r in rules}
+        for path in [*PLUGIN.rglob("*.md"), ROOT / "README.md"]:
+            for mentioned in re.findall(r"\bR(\d\d)\b", path.read_text(encoding="utf-8")):
+                self.assertIn(f"R{mentioned}", ids, f"{path.relative_to(ROOT)} mentions R{mentioned}")
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertIn(f"against {len(rules)} [story rules]", readme)
+
+    def test_documented_paces_and_age_bands_match_the_code(self):
+        sys.path.insert(0, str(SKILLS / "story-write/scripts"))
+        import story_text  # noqa: PLC0415
+
+        text = (SKILLS / "story-write/references/story-rules.md").read_text(encoding="utf-8")
+        documented = {}
+        for languages, wpm in re.findall(r"^\| ((?:`[a-z]+`(?:, )?)+) \| (\d+) \|$", text, re.MULTILINE):
+            for language in re.findall(r"`([a-z]+)`", languages):
+                documented[language] = int(wpm)
+        self.assertEqual(documented, story_text.READ_ALOUD_WPM)
+        self.assertIn(f"| other | {story_text.DEFAULT_WPM} |", text)
+        bands = [tuple(map(int, row)) for row in
+                 re.findall(r"^\| (\d+) \| (\d+) \| (\d+) \|$", text, re.MULTILINE)]
+        self.assertEqual(bands, list(story_text.SENTENCE_LIMITS))
+
+    def test_brief_format_lists_the_fields_the_check_reads(self):
+        sys.path.insert(0, str(SKILLS / "story-write/scripts"))
+        import story_text  # noqa: PLC0415
+
+        text = (SKILLS / "story-brief/references/brief.md").read_text(encoding="utf-8")
+        rows = re.findall(r"^\| (`?[A-Z][\w -]+`?) \| (yes|no) \|", text, re.MULTILINE)
+        required = [name.strip("`") for name, needed in rows if needed == "yes" and name.strip("`") != "Status"]
+        optional = [name for name, needed in rows if needed == "no"]
+        self.assertEqual(required, list(story_text.BRIEF_FIELDS))
+        self.assertEqual(sorted(optional), sorted(story_text.BRIEF_OPTIONAL))
+
+    def test_readme_lists_every_skill(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        listed = set(re.findall(r"\(plugins/storybook-kit/skills/(story-[a-z-]+)/SKILL\.md\)", readme))
+        self.assertEqual(listed, EXPECTED_SKILLS)
+
     def test_examples_use_invented_places(self):
         """The Kit's examples once put a real trail in the wrong place; they are invented now."""
         for root in (PLUGIN, ROOT / "tests/fixtures"):

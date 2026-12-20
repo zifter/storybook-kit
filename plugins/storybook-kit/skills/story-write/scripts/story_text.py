@@ -52,7 +52,10 @@ VOWELS = set("aeiouyàáâäèéêìíòóôöùúü"
              "аеёиоуыэюяіїєьй")
 
 # BCP 47 language[-Script][-REGION] in canonical case (see catalog.md).
-LANGUAGE = re.compile(r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?")
+LANGUAGE = re.compile(
+    r"[a-z]{2,3}(?:-[A-Z][a-z]{3})?(?:-(?:[A-Z]{2}|[0-9]{3}))?"
+    r"(?:-(?:[a-z0-9]{5,8}|[0-9][a-z0-9]{3}))*"
+)
 
 BRIEF_FIELDS = (
     "Reader",
@@ -73,7 +76,10 @@ BRIEF_FIELDS = (
     "Names",
     "Style reference",
 )
-BRIEF_OPTIONAL = ("Read-aloud pace", "Retelling source", "Notes")
+BRIEF_OPTIONAL = ("Read-aloud pace", "Conditions", "Text", "Deferred languages", "Retelling source", "Notes")
+CONDITION_NAMES = ("journey", "bedtime", "real-place", "franchise", "retelling")
+TEXT_MODES = ("new", "supplied", "adapted")
+RETELLING = re.compile(r"retell|fairy[- ]tale retelling|folk tale|пересказ|по мотивам", re.IGNORECASE)
 UNKNOWN = {"", "?", "??", "tbd", "todo", "unknown", "ask", "to ask", "not asked", "-", "—"}
 # An answer that is still open, in English or Russian ("will ask later", "уточню").
 OPEN_ANSWER = re.compile(
@@ -219,6 +225,43 @@ def parse_manuscript(text):
             paragraph.append(line.strip())
     flush()
     return {"title": title, "scenes": scenes}
+
+
+STRICT_SCENE = re.compile(r"^## (S[0-9]+) \| ([^|]*\S[^|]*) \| ([^|]*\S[^|]*)$")
+
+
+def manuscript_problems(text):
+    """Structure problems of a scene-based manuscript, with line numbers: a scene heading
+    not in the exact form '## S01 | Heading | Image description', a duplicate scene ID,
+    a scene without text, or another heading inside the scenes (which approval and the
+    edition would treat differently). Empty when the text has no scene headings."""
+    text = COMMENT.sub(lambda m: "\n" * m[0].count("\n"), text.lstrip("\ufeff")).replace("\r\n", "\n")
+    problems, seen, current, body = [], {}, None, False
+    lines = text.split("\n")
+    if not any(SCENE_HEADING.match(line) for line in lines):
+        return problems
+    for number, line in enumerate(lines, 1):
+        if SCENE_HEADING.match(line):
+            if current is not None and not body:
+                problems.append(f"line {current[1]}: scene {current[0]} has no text")
+            match = STRICT_SCENE.match(line.rstrip())
+            scene = SCENE_HEADING.match(line)[1]
+            if not match:
+                problems.append(f"line {number}: scene heading must be '## {scene} | Heading | Image description' "
+                                f"(found {line.strip()[:60]!r})")
+            if scene in seen:
+                problems.append(f"line {number}: scene {scene} repeats the heading on line {seen[scene]}")
+            seen.setdefault(scene, number)
+            current, body = (scene, number), False
+        elif HEADING.match(line):
+            if current is not None:
+                problems.append(f"line {number}: heading {line.strip()[:40]!r} inside scene {current[0]}; "
+                                "approval and the edition read it differently: make it a scene or text")
+        elif line.strip() and current is not None:
+            body = True
+    if current is not None and not body:
+        problems.append(f"line {current[1]}: scene {current[0]} has no text")
+    return problems
 
 
 def sentences(paragraphs):
@@ -457,7 +500,8 @@ def unknown(value):
     text = (value or "").strip().lower()
     return (
         text in UNKNOWN
-        or text.startswith(("?", "tbd", "todo", "ask "))
+        or text.startswith(("?", "tbd", "todo"))
+        or bool(re.fullmatch(r"ask(?: the owner| later| again)?\.?", text))
         or bool(OPEN_ANSWER.search(text))
     )
 
@@ -481,6 +525,11 @@ def parse_languages(value):
 def parse_minutes(value):
     match = MINUTES.search(value or "")
     if not match:
+        # A bare "2-3" or "4" in the Read-aloud time field means minutes.
+        match = re.fullmatch(r"\s*(\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d+(?:[.,]\d+)?))?\s*", value or "")
+    if not match:
+        return None
+    if float(match[1].replace(",", ".")) <= 0:
         return None
     low = float(match[1].replace(",", "."))
     high = float(match[2].replace(",", ".")) if match[2] else low
@@ -500,14 +549,20 @@ def parse_likeness(value):
     if not text or unknown(text):
         return None
     if GENERIC.match(text) and not PHOTOS.search(text.split(";")[0]):
-        return {"from_photos": False, "people": [], "photos": None}
+        return {"from_photos": False, "people": [], "photos": None, "consent": None, "backends": None}
     head, _, rest = text.partition(";")
     people = head.split(":", 1)[1] if ":" in head else ""
-    where = re.search(r"(?:photos|фото)\s*:\s*(?P<where>.+)$", rest, re.IGNORECASE)
+    parts = {}
+    for part in rest.split(";"):
+        key, colon, value = part.partition(":")
+        if colon:
+            parts[key.strip().lower()] = value.strip()
     return {
         "from_photos": bool(PHOTOS.search(text)),
         "people": [p.strip() for p in re.split(r"[,;]|\band\b|\bи\b", people) if p.strip()],
-        "photos": where["where"].strip() if where else None,
+        "photos": parts.get("photos") or parts.get("фото"),
+        "consent": parts.get("consent") or parts.get("согласие"),
+        "backends": parts.get("backends") or parts.get("генераторы"),
     }
 
 
@@ -524,6 +579,11 @@ def likeness_problems(likeness, cast):
     ):
         problems.append("Likeness: keep the private photos outside the book folder and the repository; "
                         "record where they are, not a path inside the book")
+    if not likeness.get("consent"):
+        problems.append("Likeness: record who may allow the photos to be used and that they agreed "
+                        "('; consent: <who agreed>'); stop before using a photo until it is settled")
+    if not likeness.get("backends"):
+        problems.append("Likeness: record which image generators may receive the photos ('; backends: <names>')")
     lowered = (cast or "").lower()
     for person in likeness["people"]:
         if person.lower() not in lowered:
@@ -546,6 +606,8 @@ def parse_brief(text, wpm=None):
     open_fields = [name for name in BRIEF_FIELDS if name in fields and unknown(fields[name])]
     problems += [f"missing field: {name}" for name in missing]
     problems += [f"field not answered: {name}" for name in open_fields]
+    problems += [f"field not answered: {name}" for name in BRIEF_OPTIONAL
+                 if name in fields and name != "Notes" and unknown(fields[name])]
     warnings = []
     state = status["status"].lower() if status else None
     if state != "confirmed":
@@ -557,17 +619,28 @@ def parse_brief(text, wpm=None):
         except ValueError:
             problems.append("Status: 'confirmed' needs the date as YYYY-MM-DD, for example 'confirmed 2026-12-20'")
     questions = section(text, "Open questions")
-    open_questions = [
-        line.strip()[1:].strip()
-        for line in (questions or "").splitlines()
-        if line.strip().startswith(("-", "*")) and not is_none(line.strip()[1:].strip())
-    ]
+    if questions is None and state == "confirmed":
+        problems.append("## Open questions is missing: a confirmed brief keeps it with '- none'")
+    open_questions = []
+    for line in (questions or "").splitlines():
+        item = re.match(r"^\s*(?:[-*+]|\d+[.)])\s+(?P<text>.+)$", line)
+        if item and not is_none(item["text"]):
+            open_questions.append(item["text"].strip())
+        elif line.strip() and not item and not is_none(line.strip()):
+            open_questions.append(line.strip())
     if open_questions:
         problems.append(f"{len(open_questions)} open question(s) left")
     languages = parse_languages(fields.get("Languages", ""))
     for language in languages:
         if not LANGUAGE.fullmatch(language):
             problems.append(f"Languages: {language!r} is not a BCP 47 tag such as 'en' or 'ru'")
+    if len(set(languages)) != len(languages):
+        problems.append("Languages: a language is listed twice")
+    deferred = parse_languages(fields.get("Deferred languages", "")) if not is_none(
+        fields.get("Deferred languages", "")) else []
+    for language in deferred:
+        if language not in languages[1:]:
+            problems.append(f"Deferred languages: {language!r} is not a translation language of the brief")
     if "Languages" in fields and not languages and not unknown(fields["Languages"]):
         problems.append("Languages: no language tag")
     age = parse_age(fields.get("Reader"))
@@ -590,7 +663,16 @@ def parse_brief(text, wpm=None):
     problems += likeness_problems(likeness, cast)
     franchise = fields.get("Franchise requests", "")
     if franchise and not unknown(franchise) and not is_none(franchise) and not AGREED.search(franchise):
-        warnings.append("Franchise requests: record that the owner was told about the original creature and agreed")
+        problems.append("Franchise requests: record that the owner was told about the original creature and agreed")
+    mode = (fields.get("Text") or "new").strip().lower().split()[0] if fields.get("Text") else "new"
+    if mode not in TEXT_MODES:
+        problems.append(f"Text: expected one of {', '.join(TEXT_MODES)} (a new story, the owner's supplied text, "
+                        "or an adaptation of it)")
+    plot_words = fields.get("Plot type", "") + " " + fields.get("Genre", "")
+    retelling = fields.get("Retelling source", "")
+    if RETELLING.search(without_negations(plot_words)) and (not retelling or unknown(retelling) or is_none(retelling)):
+        problems.append("Retelling source: a retelling needs its public-domain source (author, title, year or "
+                        "'folk tale'); stop and ask when it is uncertain")
     applies = {"always"}
     plot = without_negations(fields.get("Plot type", "") + " " + fields.get("Genre", ""))
     if CONDITIONS["journey"].search(plot):
@@ -605,6 +687,22 @@ def parse_brief(text, wpm=None):
         value = fields.get(key, "")
         if value.strip() and not unknown(value) and not is_none(value):
             applies.add(condition)
+    inferred = sorted(applies - {"always"})
+    if fields.get("Conditions") and not unknown(fields["Conditions"]):
+        # The owner-confirmed conditions replace the keyword inference.
+        stated = [] if is_none(fields["Conditions"]) else [
+            c for c in re.split(r"[\s,;]+", fields["Conditions"].lower()) if c]
+        bad = [c for c in stated if c not in CONDITION_NAMES]
+        if bad:
+            problems.append(f"Conditions: unknown {', '.join(bad)}; use {', '.join(CONDITION_NAMES)} or none")
+        applies = {"always", *[c for c in stated if c in CONDITION_NAMES]}
+        if sorted(applies - {"always"}) != inferred:
+            warnings.append(f"Conditions: the brief's words suggest {', '.join(inferred) or 'none'}; "
+                            f"the confirmed Conditions are used")
+    else:
+        warnings.append(f"Conditions inferred from English and Russian keywords: {', '.join(inferred) or 'none'}; "
+                        "confirm them with the owner in a Conditions field when the brief is in another "
+                        "language or the inference is wrong")
     targets = {}
     if span:
         for language in languages:
@@ -625,6 +723,8 @@ def parse_brief(text, wpm=None):
         "names": parse_names(fields.get("Names")),
         "paces": paces,
         "likeness": likeness,
+        "text_mode": mode,
+        "deferred_languages": deferred,
         "applies": sorted(applies),
         "problems": problems,
         "warnings": warnings,

@@ -25,6 +25,7 @@
     {"id": "R22", "key": "facts", "title": "Consistent facts: who is present, objects, counts, colours, time of day", "check": "judged", "severity": "must", "applies": "always"},
     {"id": "R23", "key": "scene-budget", "title": "Every outlined scene is written and within half to one and a half times its word budget", "check": "auto", "severity": "should", "applies": "outline"},
     {"id": "R24", "key": "cast", "title": "The cast matches the brief: everyone on the page is in the brief's Cast, and nobody in it is left out without a reason", "check": "judged", "severity": "must", "applies": "always"},
-    {"id": "R25", "key": "length-target", "title": "Word count within the target range for the language", "check": "auto", "severity": "should", "applies": "always"}
+    {"id": "R25", "key": "length-target", "title": "Word count within the target range for the language", "check": "auto", "severity": "should", "applies": "always"},
+    {"id": "R26", "key": "boundaries", "title": "Every item of the brief's Avoid list is respected in the text and the image descriptions, including things a picture might add", "check": "judged", "severity": "must", "applies": "always"}
   ]
 }

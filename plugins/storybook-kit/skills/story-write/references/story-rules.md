@@ -42,6 +42,7 @@ for the `judged` rules from `checks/manuscript-vNN.review.json`.
 | R23 | `scene-budget` | auto | should | outline | Every outlined scene is written and within half to one and a half times its word budget |
 | R24 | `cast` | judged | must | always | The cast matches the brief: everyone on the page is in the brief's Cast, and nobody in it is left out without a reason |
 | R25 | `length-target` | auto | should | always | Word count within the target range for the language |
+| R26 | `boundaries` | judged | must | always | Every item of the brief's Avoid list is respected in the text and the image descriptions, including things a picture might add |
 
 ## How each rule is measured
 
@@ -156,6 +157,12 @@ carry, counts, colours and the time of day.
 
 **R23 Scene budget.** With a beat sheet, every outlined scene exists and stays
 within half to one and a half times its word budget, so the pages stay balanced.
+
+**R26 Boundaries.** Go through the brief's Avoid list item by item: the text, the
+headings and the image descriptions respect each one, including what a picture could
+add without the text saying it (a snake in the grass of a book that avoids snakes).
+The verdict names each item. The same list goes into the relevant scene specs' Must
+not show, the translation's bilingual review and the image review.
 
 **R24 Cast.** Everyone who appears or speaks is in the brief's Cast, and everyone in
 the Cast appears or the verdict says why not. Adding or removing a person (a parent

@@ -582,6 +582,16 @@ def check_summary(data, book=None):
         return problems
     finding_ids = [f.get("id") for f in findings if isinstance(f, dict)]
     proposal_ids = [p.get("id") for p in proposals if isinstance(p, dict)]
+    need(all(isinstance(i, str) and i.strip() for i in finding_ids + proposal_ids),
+         "every finding and proposal needs a non-empty id")
+    for finding in findings:
+        if isinstance(finding, dict):
+            need(isinstance(finding.get("proposals"), list), f"{finding.get('id')}: proposals must be a list")
+            for ref in finding.get("proposals") or []:
+                proposal = next((p for p in proposals if isinstance(p, dict) and p.get("id") == ref), None)
+                if proposal is not None:
+                    need(finding.get("id") in (proposal.get("findings") or []),
+                         f"{finding.get('id')}: {ref} does not name it back in its findings")
     need(len(set(finding_ids)) == len(findings), "finding IDs must be present and unique")
     need(len(set(proposal_ids)) == len(proposals), "proposal IDs must be present and unique")
     for finding in findings:

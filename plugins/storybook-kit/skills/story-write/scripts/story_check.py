@@ -89,6 +89,19 @@ class Book:
             return path
         return latest(self.root, folder, prefix)
 
+    def stale_pointer(self, key, folder, prefix=""):
+        """A problem when artifacts.<key> points at an older vNN than the newest file."""
+        pointer = self.artifacts.get(key)
+        newest = latest(self.root, folder, prefix)
+        if not isinstance(pointer, str) or newest is None:
+            return None
+        current = inside(self.root, pointer)
+        if current.parent == newest.parent and current != newest and re.match(
+                rf"^{re.escape(prefix)}v\d+\.md$", current.name) and current.name < newest.name:
+            return (f"artifacts.{key} points at {pointer}, but {rel(self.root, newest)} is newer: check that "
+                    f"file directly, then move the pointer")
+        return None
+
     def brief(self, wpm=None):
         path = self.artifact("brief", "brief")
         if path is None:
@@ -199,8 +212,10 @@ def auto_rules(data, brief, target, outline, language, register=()):
     repeated = data["refrains"][:3] + [f"call: {call}" for call in data["calls"][:3]]
     results["R11"] = ("pass" if repeated else "fail", "; ".join(repeated) or "no repeated phrase or call")
     bad = [s["id"] or "(no scene heading)" for s in data["scenes"] if not s["id"] or not s["image"]]
-    results["R19"] = ("pass" if data["scenes"] and not bad else "fail",
-                      f"{len(data['scenes'])} scene(s)" + (f"; missing: {', '.join(bad)}" if bad else ""))
+    structure = data.get("_structure", [])
+    results["R19"] = ("pass" if data["scenes"] and not bad and not structure else "fail",
+                      f"{len(data['scenes'])} scene(s)" + (f"; missing: {', '.join(bad)}" if bad else "")
+                      + ("; " + "; ".join(structure) if structure else ""))
     if brief is None:
         results["R21"] = ("unscored", "no brief with Names")
     else:
@@ -211,9 +226,12 @@ def auto_rules(data, brief, target, outline, language, register=()):
         report = st.name_report(data["_scenes"], names, language, known)
         absent = [name for name, where in report["scenes"].items() if not where]
         note = names_note(report, names)
+        brief_names = [entry["name"] for entry in brief["names"]]
+        absent = [name for name in absent if name in brief_names]
         if absent:
-            note += f"; not in the text: {', '.join(absent)}"
-        results["R21"] = ("fail" if report["variants"] or report["unlisted"] else "pass", note)
+            note += f"; in the brief's Names but not in the text: {', '.join(absent)} (renamed, or remove it " \
+                    "from a new brief version)"
+        results["R21"] = ("fail" if report["variants"] or report["unlisted"] or absent else "pass", note)
     if outline is not None:
         written = {s["id"]: s["words"] for s in data["scenes"]}
         off = []
@@ -244,6 +262,7 @@ def report(book, manuscript=None, review=None, wpm=None):
     text = path.read_text(encoding="utf-8")
     data = st.stats(text, language, book.age(brief), wpm)
     data["_scenes"] = st.parse_manuscript(text)["scenes"]
+    data["_structure"] = st.manuscript_problems(text)
     target = target_for(brief, language, wpm)
     if target:
         data["target_words"] = target["words"]
@@ -329,6 +348,8 @@ def report(book, manuscript=None, review=None, wpm=None):
     must_failed = [r["id"] for r in applicable if r["severity"] == "must" and r["status"] not in failing]
     should_failed = [r["id"] for r in applicable if r["severity"] == "should" and r["status"] not in failing]
     data.pop("_scenes")
+    data.pop("_structure")
+    prerequisites = readiness(book, brief, brief_path, outline, outline_path, data)
     return {
         "schema_version": 1,
         "manuscript": rel(root, path),
@@ -343,6 +364,10 @@ def report(book, manuscript=None, review=None, wpm=None):
         "stats": data,
         "rules": rules,
         "review_problems": review_problems,
+        "prerequisites": prerequisites,
+        "inputs": inputs_of(root, path, brief_path, outline_path, book.setting(),
+                            book.artifact("concepts", "plan", "concepts-"),
+                            review_path if review_path.is_file() else None),
         "score": {
             "passed": len(passed),
             "applicable": len(applicable),
@@ -350,8 +375,60 @@ def report(book, manuscript=None, review=None, wpm=None):
             "should_failed": should_failed,
             "overridden": overridden,
         },
-        "ok": not must_failed,
+        "ok": not must_failed and not prerequisites,
     }
+
+
+def file_digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def inputs_of(root, manuscript, brief, outline, setting, concepts, review):
+    """The files a report was made from, with their hashes, so a later change to any
+    of them makes the report stale for the approval and the audit."""
+    found = {"manuscript": manuscript, "brief": brief, "outline": outline, "setting": setting,
+             "concepts": concepts, "review": review, "rules": st.RULES}
+    return {key: {"path": rel(root, path) if path.is_relative_to(root) else "story-rules.json",
+                  "sha256": file_digest(path)}
+            for key, path in found.items() if path is not None and path.is_file()}
+
+
+def readiness(book, brief, brief_path, outline, outline_path, data):
+    """What a new story needs before the owner sees it, beside the rule score."""
+    problems = []
+    if brief is None:
+        return ["no brief: confirm one with story-brief first"]
+    if not brief["ok"]:
+        problems.append(f"brief {rel(book.root, brief_path)} is not confirmed: " + "; ".join(brief["problems"][:3]))
+    stale = book.stale_pointer("brief", "brief")
+    if stale:
+        problems.append(stale)
+    if brief.get("text_mode") == "supplied":
+        return problems
+    if "real-place" in brief["applies"]:
+        found = book.setting()
+        if found is None:
+            problems.append("the brief names a real place, but there is no setting research")
+        else:
+            checked = st.parse_setting(found.read_text(encoding="utf-8"))
+            problems += [f"{rel(book.root, found)}: {p}" for p in checked["problems"]]
+    concepts = book.artifact("concepts", "plan", "concepts-")
+    if concepts is None:
+        problems.append("no concepts: the owner chooses a concept in story-plan")
+    elif not (st.section(concepts.read_text(encoding="utf-8"), "Choice") or "").strip():
+        problems.append(f"{rel(book.root, concepts)} records no ## Choice")
+    if outline is None:
+        problems.append("no outline (plan/outline-vNN.md)")
+    else:
+        problems += [f"{rel(book.root, outline_path)}: {p}" for p in outline["problems"]]
+        stale = book.stale_pointer("outline", "plan", "outline-")
+        if stale:
+            problems.append(stale)
+        planned = [row["scene"] for row in outline["rows"]]
+        written = [scene["id"] for scene in data["scenes"]]
+        if planned != written:
+            problems.append(f"scenes {' '.join(written)} differ from the outline's {' '.join(planned)}")
+    return problems
 
 
 def report_markdown(data):
@@ -372,6 +449,8 @@ def report_markdown(data):
     ]
     if data["review_problems"]:
         lines += ["- Review file problems: " + "; ".join(data["review_problems"])]
+    if data["prerequisites"]:
+        lines += ["- Not ready: " + "; ".join(data["prerequisites"])]
     lines += [
         "",
         "| Rule | Severity | Status | Note |",
@@ -434,6 +513,12 @@ def translation(book, language, wpm=None):
             warnings.append(f"{scene['id']}: read-aloud time {mine / theirs:.2f} of the primary")
         if original["image"] and not scene["image"]:
             problems.append(f"{scene['id']}: image description not translated")
+        if language != primary_language:
+            for field, label in (("image", "image description"), ("heading", "heading")):
+                if original[field] and scene[field].strip().lower() == original[field].strip().lower():
+                    problems.append(f"{scene['id']}: {label} copied from the primary, not translated")
+        if original["words"] and not scene["words"]:
+            problems.append(f"{scene['id']}: the scene has no text")
     if not st.sentences_ok(data):
         problems.append(
             f"sentences: average {data['average_sentence_words']} (limit {data['sentence_limits']['average']}), "
@@ -455,7 +540,8 @@ def translation(book, language, wpm=None):
             name = entry_name["name"]
             if not form:
                 if found_primary[name]:
-                    warnings.append(f"Names: no {language} form for {name} in the brief")
+                    problems.append(f"Names: no {language} form for {name} in the brief (write "
+                                    f"'{name} ({language}: {name})' when it stays the same)")
                 continue
             want, have = found_primary[name], found["scenes"].get(form, [])
             names.append({"name": name, "form": form, "primary_scenes": want, "scenes": have})
@@ -475,14 +561,20 @@ def translation(book, language, wpm=None):
                             f"add it with its {language} form")
     else:
         warnings.append("no brief: names not checked")
+    review_problems, review_path = translation_review(root, path, language)
+    problems += review_problems
+    structure = st.manuscript_problems(text)
+    problems += [f"structure: {item}" for item in structure]
     return {
         "schema_version": 1,
         "language": language,
+        "review": rel(root, review_path) if review_path.is_file() else None,
         "manuscript": rel(root, path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
         "text_sha256": st.words_digest(text),
         "primary": {"language": primary_language, "manuscript": rel(root, primary_path),
-                    "words": source["words"], "minutes": source["minutes"]},
+                    "words": source["words"], "minutes": source["minutes"],
+                    "text_sha256": st.words_digest(primary_text)},
         "brief": rel(root, brief_path) if brief_path else None,
         "words": data["words"],
         "minutes": data["minutes"],
@@ -495,6 +587,31 @@ def translation(book, language, wpm=None):
         "warnings": warnings,
         "ok": not problems,
     }
+
+
+TRANSLATION_REVIEW = ("meaning", "facts", "names", "boundaries", "rhythm", "landing")
+
+
+def translation_review(root, path, language):
+    """The bilingual review a count cannot replace: checks/manuscript-vNN.<lang>.review.json
+    with a verdict and note for meaning, facts, names, boundaries, rhythm and landing."""
+    review_path = root / "checks" / f"{check_name(path)}.review.json"
+    if not review_path.is_file():
+        return [f"no bilingual review {rel(root, review_path)} (verdicts for {', '.join(TRANSLATION_REVIEW)})"], \
+            review_path
+    reviewed = read_json(review_path)
+    problems = []
+    if not isinstance(reviewed, dict) or reviewed.get("manuscript") != rel(root, path):
+        return [f"{rel(root, review_path)} is not a review of {rel(root, path)}"], review_path
+    verdicts = reviewed.get("verdicts") if isinstance(reviewed.get("verdicts"), dict) else {}
+    for key in TRANSLATION_REVIEW:
+        verdict = verdicts.get(key)
+        if not isinstance(verdict, dict) or not isinstance(verdict.get("pass"), bool) \
+                or not str(verdict.get("note", "")).strip():
+            problems.append(f"review: no verdict with a note for {key}")
+        elif not verdict["pass"]:
+            problems.append(f"review: {key} failed: {verdict['note']}")
+    return problems, review_path
 
 
 def translation_markdown(data):
@@ -523,7 +640,7 @@ def write_once(root, name, data, markdown):
             previous = json.loads(targets[0].read_text(encoding="utf-8"))
         except (OSError, ValueError):
             previous = None
-        if not isinstance(previous, dict) or previous.get("sha256") != data["sha256"]:
+        if not isinstance(previous, dict) or (previous.get("sha256") != data["sha256"] and previous.get("ok")):
             raise CheckError(f"{rel(root, targets[0])} exists for another text and is never overwritten; "
                              "check a new manuscript version instead")
         data["replaced"] = True
@@ -653,6 +770,16 @@ def status(book, wpm=None):
 # CLI -----------------------------------------------------------------------
 
 
+def positive(value):
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number <= 0:
+        raise argparse.ArgumentTypeError("expected a positive whole number")
+    return number
+
+
 def minutes_range(value):
     span = st.parse_minutes(value if "min" in value else value + " min")
     if span is None:
@@ -662,7 +789,8 @@ def minutes_range(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--wpm", type=int, help="read-aloud words per minute for every language")
+    parser.add_argument("--wpm", type=positive, help="read-aloud words per minute for every language "
+                        "(before the subcommand: story_check.py --wpm 110 report <book>)")
     sub = parser.add_subparsers(dest="command", required=True)
     brief = sub.add_parser("brief", help="check that the brief is complete and confirmed")
     brief.add_argument("path", type=Path, help="book directory or brief file")

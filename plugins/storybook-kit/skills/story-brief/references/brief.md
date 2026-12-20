@@ -20,7 +20,7 @@ Status: confirmed 2026-12-20
 - **Real places:** Fig Pool trail, Cape Lumen, starting at the fig tree pool (an invented example place)
 - **Real people:** Lev (the reader, first name only) and Dad
 - **Cast:** Lev (6, the hero); Dad; Glim (the creature). Mum is not in this story.
-- **Likeness:** from photos: Lev, Dad; photos: the owner keeps them in their own photo folder, never in the repository; Dad is about twice Lev's height
+- **Likeness:** from photos: Lev, Dad; photos: the owner keeps them in their own photo folder, never in the repository; consent: Lev's parents (the owner) agree to a recognisable likeness; backends: codex-cli only; Dad is about twice Lev's height
 - **Companions:** Glim, a pocket-sized creature with a glowing tail
 - **Franchise requests:** the owner asked for a Pokémon; Glim is an original creature in that spirit, and the owner agreed
 - **Tone:** brave, warm, a little funny
@@ -28,6 +28,8 @@ Status: confirmed 2026-12-20
 - **Names:** Lev (ru: Лёва); Glim (ru: Глим); Dad (ru: папа)
 - **Style reference:** the owner will send a reference image; ask before choosing a style
 - **Read-aloud pace:** en 120 (the owner timed a book they read every night)
+- **Conditions:** journey, bedtime, real-place, franchise
+- **Text:** new
 - **Retelling source:** none
 
 ## Open questions
@@ -54,7 +56,10 @@ Status: confirmed 2026-12-20
 | Real places | yes | Named real places with the district and start point, or `none` (a comment may follow: `none (invented trail)`). A real place needs [setting research](../../story-research/SKILL.md). |
 | Real people | yes | Who appears, as the owner wants them named (first names, roles), or `none`. Nothing private. |
 | Cast | yes | Everyone who appears in the story: people, companions, creatures, each with a role. Nobody else appears; "maybe" is not an answer. Story rule R24 checks the text against it. |
-| Likeness | yes | `generic` (invented looks), or `from photos: <who>; photos: <where the owner keeps them>` with relative heights if known. The photos stay outside the book folder and every repository. Everyone named here is in the Cast. |
+| Likeness | yes | `generic` (invented looks, or an agreed fictional design), or `from photos: <who>; photos: <where the owner keeps them>; consent: <who may allow it and agreed>; backends: <generators that may receive the photos>` with relative heights if known. Ask separately whether the person should be recognisable or only inspire the design, who may allow each photo (for a child, a parent or guardian), and which generators may receive it. The photos stay outside the book folder, every repository and every reader edition. Everyone named here is in the Cast. |
+| Conditions | no | The [story-rule conditions](../../story-write/references/story-rules.md) the owner confirmed: any of `journey`, `bedtime`, `real-place`, `franchise`, `retelling`, or `none`. Replaces the keyword inference, which only reads English and Russian. |
+| Text | no | `new` (default), `supplied` (the owner's text, kept word for word; research, planning and the story-rule report are not required) or `adapted`. |
+| Deferred languages | no | Translation languages the owner agreed to add later; the approval gates skip them until they are removed from this field. |
 | Companions | yes | Pets, toys, creatures, friends; `none` if the hero is alone. |
 | Franchise requests | yes | A named copyrighted character or creature and the original creature that replaces it, or `none`. |
 | Tone | yes | Funny, cosy, brave, quiet... |
@@ -62,7 +67,7 @@ Status: confirmed 2026-12-20
 | Names | yes | Canonical names separated by `;`, each with its form per translation in parentheses: `Lev (ru: Лёва)`. Every named character, including creatures invented while planning. Used by the name and translation checks. `none` if nobody is named. |
 | Style reference | yes | The owner's reference image or style, or "propose options and ask". Never "agent's choice" unless the owner said so (then write the owner's words). |
 | Read-aloud pace | no | Words per minute measured with the owner (`110`, or per language `ru 105, en 130`); replaces the [default pace](../../story-write/references/story-rules.md#how-each-rule-is-measured) for the word ranges. |
-| Retelling source | no | For a retelling: the public-domain source (author, title, year or "folk tale"). |
+| Retelling source | no | For a retelling: the public-domain source (author, title, edition or year, or "folk tale"). Required when the plot type or genre is a retelling; stop and ask when it is uncertain. |
 | Notes | no | Anything else the owner said that matters. |
 
 `## Open questions` lists what is still unknown, one bullet each; `- none` when all

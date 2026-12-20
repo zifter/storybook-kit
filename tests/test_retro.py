@@ -208,13 +208,14 @@ class RetroTests(unittest.TestCase):
         path.write_text(json.dumps(example), encoding="utf-8")
         done = run("check", path)
         self.assertEqual(done.returncode, 1)
-        self.assertTrue(done.stdout.startswith("retro summary invalid: 5 problems"), done.stdout)
+        self.assertTrue(done.stdout.startswith("retro summary invalid: 6 problems"), done.stdout)
         for text in (
             "F1: evidence needs at least one path",
             "F2: stage must be one of",
             "F3: cost.regenerations must be a count",
             "P1: file must be a path inside skills/story-workflow/",
             "P2: unknown finding F9",
+            "F2: P2 does not name it back in its findings",
         ):
             self.assertIn(text, done.stdout)
 

@@ -311,7 +311,21 @@ def audit_graph(root, paths, planned_scenes=None):
                 problems.append(
                     f"{scene}: missing relation or invalid interaction evidence at {paragraph}:{start}"
                 )
+    broken_links = []
+    current = project_path(root, paths["manuscript"]) if isinstance(paths.get("manuscript"), str) else None
+    if current is not None and current.is_file():
+        for number, line in enumerate(current.read_text(encoding="utf-8").splitlines(), 1):
+            for target in re.findall(r"\]\(([^()\s]+\.md)\)", line):
+                resolved = (current.parent / target).resolve()
+                if resolved.is_relative_to(root / "characters") and not resolved.is_file():
+                    broken_links.append(f"line {number}: {target}")
+    scenes_without_cast = sorted(
+        scene for scene, data in scenes.items()
+        if not data.get("visible") and not data.get("mentioned") and not str(data.get("reason", "")).strip()
+    )
     return {
+        "broken_character_links": broken_links,
+        "scenes_without_cast": scenes_without_cast,
         "status": "broken_links"
         if problems
         else "incomplete_interactions"
@@ -572,6 +586,17 @@ def report_problems(report, require_references=False):
             )
             for item in graph.get("visible_without_reference", [])
         )
+        problems.extend(
+            ("references", f"manuscript links a missing character card at {link}")
+            for link in graph.get("broken_character_links", [])
+        )
+        problems.extend(
+            ("references", f"{scene}: no visible or mentioned character and no 'reason' in the register")
+            for scene in graph.get("scenes_without_cast", [])
+        )
+        if report.get("world", {}).get("status") == "missing_register":
+            problems.append(("references", "no world register (artifacts.world): places, props and time of day "
+                                           "are not checked"))
     return problems
 
 

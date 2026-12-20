@@ -16,6 +16,7 @@
     "R18": {"pass": true, "note": "fig tree pool, juniper, thyme, red path, sign, tower ruins and oak, bay from references/setting-v01.md"},
     "R20": {"pass": true, "note": "each scene has one action, listed in the outline"},
     "R22": {"pass": true, "note": "Dad present S01-S03 and implied after; Glim in the pocket at start and end"},
-    "R24": {"pass": true, "note": "Lev, Dad and Glim as in the brief's Cast; nobody else appears"}
+    "R24": {"pass": true, "note": "Lev, Dad and Glim as in the brief's Cast; nobody else appears"},
+    "R26": {"pass": true, "note": "Avoid: nobody is lost (S03 is solved on the page), no snakes in the text or image descriptions (S02 has a lizard), no injuries"}
   }
 }

@@ -58,6 +58,46 @@ Fixes from dogfooding the v0.8.0 story pipeline on a real family book.
 - Every script entry point (and `studio.py`) stops with a clear message on Python
   older than 3.11 instead of a traceback; CI runs them on Python 3.9 to check it.
 
+- Fixes from an independent audit of v0.8.0 (its P1 findings on the story stages and
+  gates; the illustration-chain and Studio findings follow after Studio 0.10.0):
+  - One strict scene grammar (`## S01 | Heading | Image description`, unique, with
+    text, no other heading inside the scenes) for R19, the translation check and
+    `build_edition.py`, with line numbers; HTML comments never reach an edition.
+  - Report `prerequisites` (a confirmed brief the pointer resolves to, the setting
+    research, a concept with `## Choice`, an outline with the same scenes in order;
+    `Text: supplied` needs only the brief) and `inputs` (hashes of the manuscript,
+    brief, outline, setting, concepts, review and rules). A report whose inputs
+    changed is stale for the approval and the audit.
+  - `audit_project.py --require-approval` needs a current passing check for every
+    approved text, and fails on a translation language the confirmed brief asks for
+    without a text (brief field `Deferred languages` to defer one).
+    `approval.py check` without `--primary` and `--language` include those languages;
+    the illustration gates run it.
+  - Translation approvals record `source_text_sha256` and go stale when the primary's
+    words change. The translation check requires a bilingual review file
+    (`checks/manuscript-vNN.<lang>.review.json`: meaning, facts, names, boundaries,
+    rhythm, landing), a name form for every name the primary uses, translated
+    headings and image descriptions, and text in every scene. A failed check report
+    can be rewritten.
+  - Brief fields `Conditions` (owner-confirmed rule conditions), `Text` (`new`,
+    `supplied`, `adapted`) and `Deferred languages`; a photo Likeness also records
+    `consent:` and `backends:`; a retelling needs its source; an open optional field
+    and a franchise substitute without the owner's agreement fail.
+  - Story rule R26 `boundaries` (judged, must): the brief's Avoid list holds in the
+    text and image descriptions. R21 fails when a name from the brief is missing from
+    the text.
+  - `audit_project.py --require-references` also fails on a manuscript link to a
+    missing character card, a register scene with no cast and no `reason`, and a
+    missing world register (graph fields `broken_character_links`,
+    `scenes_without_cast`).
+  - `generate.py --retry` never reruns a `reconcile` job;
+    `record_attempt.py --reconciled "<what was checked>"` resolves it first.
+  - `approval.py record --expect <text_sha256>` refuses words the owner did not see;
+    `--by` defaults to `owner`; dates must be real.
+  - Drift tests: the rules table against `story-rules.json` row by row, rule IDs in
+    the docs, paces and age bands against the code, the brief format against the
+    fields the check reads, and the README's skill list against the plugin.
+
 ### Changed
 
 - R02 `length` fails only when the word count is more than 20% outside the target
@@ -76,6 +116,9 @@ Fixes from dogfooding the v0.8.0 story pipeline on a real family book.
   check.
 - R11 accepts a short call or sound the child can join in (a 1-3 word sentence in 3+
   scenes) as a refrain. R12 also covers unsafe behaviour a child might copy.
+- Brief check: numbered open questions count, `## Open questions` is required once
+  confirmed, a bare `2-3` is minutes, zero minutes, a non-positive `--wpm` and a
+  repeated language are rejected, and "ask before choosing a style" is an answer.
 - Brief check: `5-10 минут` and decimal minutes are read; `на ночь`, `сон` and
   `засыпать` apply bedtime; a negated word ("not a lullaby") applies nothing; `none
   (comment)`, `None.` and `нет, ...` are none; the youngest age in Reader is used;
@@ -103,6 +146,11 @@ Fixes from dogfooding the v0.8.0 story pipeline on a real family book.
 
 ### Unchanged
 
+- An approval without a current passing check, or a requested language without a
+  translation, now fails `--require-approval`; run the reports (and
+  `story_check.py translation --write` with its bilingual review) before publishing.
+  `--require-references` is stricter as listed above. The default audit's exit code
+  is unchanged.
 - Script paths, flags and existing output fields; `schema_version` 1 of
   `project.json`, check reports and retro summaries. `cast_approval` and
   `manuscript_approval.overrides` are optional; books without them stay valid, and

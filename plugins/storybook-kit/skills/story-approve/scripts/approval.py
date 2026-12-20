@@ -38,6 +38,7 @@ SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "story-review/scripts"))
 sys.path.insert(0, str(SKILLS / "story-write/scripts"))
 from project_files import project_path  # noqa: E402
+from story_text import parse_brief  # noqa: E402
 from story_text import words_digest as text_digest  # noqa: E402
 
 FIELD = "manuscript_approval"
@@ -150,6 +151,75 @@ def main_characters(root, project):
     return sorted(character for character, count in counts.items() if count >= 2)
 
 
+def brief_of(root, project):
+    """The parsed current brief, or None."""
+    pointer = (project.get("artifacts") or {}).get("brief")
+    candidates = []
+    if isinstance(pointer, str):
+        try:
+            candidates.append(project_path(root, pointer))
+        except ValueError:
+            pass
+    found = sorted(((int(m[1]), path) for path in (root / "brief").glob("v*.md")
+                    if (m := re.fullmatch(r"v(\d+)\.md", path.name))), reverse=True)
+    candidates += [path for _, path in found]
+    for path in candidates:
+        if path.is_file() and path.parent.name == "brief":
+            return parse_brief(path.read_text(encoding="utf-8"))
+    return None
+
+
+def requested_languages(root, project):
+    """Translation languages the confirmed brief asks for and the owner has not deferred."""
+    brief = brief_of(root, project)
+    if not brief or brief["status"] != "confirmed":
+        return []
+    deferred = set(brief.get("deferred_languages") or [])
+    return [language for language in brief["languages"][1:] if language not in deferred]
+
+
+def check_path(root, manuscript):
+    name = Path(manuscript).name
+    return root / "checks" / ("manuscript-" + name[: -len(".md")] + ".json")
+
+
+def report_state(root, manuscript):
+    """(ok, reason): is there a current, passing check report for this manuscript?"""
+    try:
+        path = project_path(root, manuscript)
+    except (TypeError, ValueError):
+        return False, "invalid manuscript path"
+    check = check_path(root, manuscript)
+    relative = check.relative_to(root).as_posix()
+    try:
+        data = json.loads(check.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False, f"no check report {relative}"
+    if not path.is_file() or data.get("sha256") != digest(path):
+        return False, f"{relative} was made for another text"
+    changed = changed_inputs(root, data)
+    if changed:
+        return False, f"{relative} is stale: {', '.join(changed)} changed since"
+    if not data.get("ok"):
+        return False, f"{relative} has failed rules"
+    return True, relative
+
+
+def changed_inputs(root, report):
+    changed = []
+    for key, item in (report.get("inputs") or {}).items():
+        if key in ("manuscript", "rules") or not isinstance(item, dict):
+            continue
+        try:
+            path = project_path(root, item.get("path", ""))
+        except (TypeError, ValueError):
+            changed.append(key)
+            continue
+        if not path.is_file() or digest(path) != item.get("sha256"):
+            changed.append(key)
+    return changed
+
+
 def texts(project):
     """(language, holder, manuscript pointer) for the primary text and every translation."""
     found = [(project.get("language"), project, (project.get("artifacts") or {}).get("manuscript"))]
@@ -159,8 +229,9 @@ def texts(project):
     return found
 
 
-def state(root, holder, manuscript):
-    """Approval status of one text: approved, missing, stale or invalid."""
+def state(root, holder, manuscript, primary=None):
+    """Approval status of one text: approved, missing, stale or invalid. ``primary`` is the
+    primary manuscript's path for a translation, to notice a changed source."""
     approval = holder.get(FIELD)
     result = {"manuscript": manuscript, "status": "missing", "problem": None}
     if approval is None:
@@ -186,15 +257,38 @@ def state(root, holder, manuscript):
             else f"approved {approved}, but the words of the current manuscript {manuscript} differ"
         )
         return {**result, "status": "stale", "problem": problem}
+    source = approval.get("source_text_sha256")
+    if isinstance(source, str) and primary is not None and primary.is_file() and words_digest(primary) != source:
+        return {**result, "status": "stale",
+                "problem": "the primary text changed since this translation was approved: compare it again"}
     return {**result, "status": "approved"}
 
 
-def states(root, project, languages=None):
+def primary_path(root, project):
+    pointer = (project.get("artifacts") or {}).get("manuscript")
+    try:
+        return project_path(root, pointer) if isinstance(pointer, str) else None
+    except ValueError:
+        return None
+
+
+def states(root, project, languages=None, requested=True):
+    """One entry per text; with ``requested``, also a `missing` entry for each language the
+    brief asks for (or ``languages`` names) that has no text yet."""
     found = []
-    for language, holder, manuscript in texts(project):
+    primary = primary_path(root, project)
+    for index, (language, holder, manuscript) in enumerate(texts(project)):
         if languages is not None and language not in languages:
             continue
-        found.append({"language": language, **state(root, holder, manuscript)})
+        found.append({"language": language, **state(root, holder, manuscript, primary if index else None)})
+    if requested:
+        known = {item["language"] for item in found} | {t[0] for t in texts(project)}
+        wanted = list(languages) if languages is not None else requested_languages(root, project)
+        for language in wanted:
+            if language not in known:
+                found.append({"language": language, "manuscript": None, "status": "missing",
+                              "problem": f"{language} is requested but has no translation"})
+                known.add(language)
     return found
 
 
@@ -207,15 +301,24 @@ def audit(root, project, required=False):
     and for missing ones when required; a warning when renders exist without one."""
     found = states(root, project)
     problems, warnings = [], []
-    for item in found:
+    brief = brief_of(root, project)
+    supplied = bool(brief) and brief.get("text_mode") == "supplied"
+    for index, item in enumerate(found):
         label = item["language"] or "primary"
         if item["status"] in ("stale", "invalid"):
             problems.append(f"{label}: {item['problem']}")
         elif item["status"] == "missing":
             if required:
-                problems.append(f"{label}: manuscript {item['manuscript']} is not approved")
-            elif item is found[0] and has_renders(root):
-                warnings.append(f"{label}: render receipts exist, but the manuscript is not approved")
+                problems.append(f"{label}: {item['problem']}" if item["manuscript"] is None
+                                else f"{label}: manuscript {item['manuscript']} is not approved")
+            elif has_renders(root):
+                warnings.append(f"{label}: render receipts exist, but " + (
+                    "the manuscript is not approved" if item["manuscript"] else "there is no translation yet"))
+        elif item["status"] == "approved" and required and not (index == 0 and supplied):
+            ok, reason = report_state(root, item["manuscript"])
+            if not ok:
+                problems.append(f"{label}: no current passing check for {item['manuscript']} ({reason}); "
+                                "fix and check again, or record the owner's override of the exact rule")
     primary = project.get(FIELD) if isinstance(project.get(FIELD), dict) else None
     if primary and found and found[0]["status"] == "approved":
         if primary.get("check_ok") is False:
@@ -268,7 +371,7 @@ def write_project(root, project):
     os.replace(temporary, root / "project.json")
 
 
-def record(root, project, language, by, date, note):
+def record(root, project, language, by, date, note, expect=None):
     holder = None
     for text_language, text_holder, manuscript in texts(project):
         if language is None and text_holder is project or language == text_language:
@@ -281,13 +384,25 @@ def record(root, project, language, by, date, note):
     path = project_path(root, manuscript)
     if not path.is_file():
         raise ValueError(f"{manuscript} does not exist")
-    approval = {"manuscript": manuscript, "text_sha256": words_digest(path), "approved_by": by,
+    current = words_digest(path)
+    if expect and expect != current:
+        raise ValueError(f"{manuscript} changed since it was shown to the owner (expected {expect[:12]}, "
+                         f"now {current[:12]}): show the current text again")
+    approval = {"manuscript": manuscript, "text_sha256": current, "approved_by": by,
                 "approved_on": date}
+    if holder is not project:
+        primary = primary_path(root, project)
+        if primary is not None and primary.is_file():
+            approval["source_text_sha256"] = words_digest(primary)
     check = root / "checks" / ("manuscript-" + path.name[: -len(".md")] + ".json")
     warnings = []
     if check.is_file():
         data = json.loads(check.read_text(encoding="utf-8"))
-        if data.get("sha256") == digest(path):
+        stale_inputs = changed_inputs(root, data)
+        if data.get("sha256") == digest(path) and stale_inputs:
+            warnings.append(f"{check.relative_to(root).as_posix()} is stale: {', '.join(stale_inputs)} changed "
+                            "since; run the check again")
+        elif data.get("sha256") == digest(path):
             approval["check"] = check.relative_to(root).as_posix()
             approval["check_ok"] = bool(data.get("ok"))
             overridden = (data.get("score") or {}).get("overridden") or []
@@ -311,7 +426,8 @@ def main():
     sub = parser.add_subparsers(dest="command", required=True)
     rec = sub.add_parser("record", help="record the owner's approval of the current text")
     rec.add_argument("book", type=Path)
-    rec.add_argument("--by", required=True, help="who approved, as the owner wants it recorded (e.g. 'owner')")
+    rec.add_argument("--by", default="owner", help="who approved, as the owner wants it recorded (default: owner)")
+    rec.add_argument("--expect", help="text_sha256 of the version shown to the owner; refuse if the words changed since")
     rec.add_argument("--language", help="a translation's language (default: the primary text)")
     rec.add_argument("--date", default=datetime.date.today().isoformat(), help="YYYY-MM-DD (default: today)")
     rec.add_argument("--note", help="what was approved or asked to change")
@@ -332,8 +448,10 @@ def main():
         if not isinstance(project, dict):
             raise ValueError("project.json must be an object")
         if args.command == "record":
-            if not DATE.fullmatch(args.date):
-                raise ValueError("--date must be YYYY-MM-DD")
+            try:
+                datetime.date.fromisoformat(args.date if DATE.fullmatch(args.date) else "")
+            except ValueError:
+                raise ValueError("--date must be a real date as YYYY-MM-DD") from None
             if not args.by.strip():
                 raise ValueError("--by must not be empty")
             if args.cast:
@@ -342,7 +460,8 @@ def main():
                 print(json.dumps(record_cast(root, project, args.by.strip(), args.date, args.note),
                                  indent=2, ensure_ascii=False))
                 return
-            print(json.dumps(record(root, project, args.language, args.by.strip(), args.date, args.note),
+            print(json.dumps(record(root, project, args.language, args.by.strip(), args.date, args.note,
+                                    args.expect),
                              indent=2, ensure_ascii=False))
             return
         if args.cast:

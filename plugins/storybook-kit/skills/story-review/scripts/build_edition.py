@@ -32,6 +32,9 @@ from urllib.parse import unquote, urlsplit
 
 from project_files import LANGUAGE, project_path, read_project, translation, translations
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "story-write/scripts"))
+from story_text import COMMENT, manuscript_problems  # noqa: E402
+
 SCENE = re.compile(r"^## (S[0-9]+) \| (.+?) \| (.+)$", re.MULTILINE)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^()\s]+)\)")
 IMAGE_TYPES = {".jpeg": "jpeg", ".jpg": "jpeg", ".png": "png", ".webp": "webp"}
@@ -160,7 +163,12 @@ def read_book(project_dir, preview=False, language=None):
     else:
         language = project.get("language")
     manuscript = project_path(root, manuscript_path)
-    source = reader_text(manuscript.read_text(encoding="utf-8-sig"), manuscript, root)
+    raw = manuscript.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    structure = manuscript_problems(raw)
+    if structure:
+        raise ValueError(f"{manuscript_path}: " + "; ".join(structure))
+    # Editorial comments are never reader text: approval ignores them, so the edition does too.
+    source = reader_text(COMMENT.sub("", raw), manuscript, root)
     selected = scene_images(root, paths)
     intro, *parts = SCENE.split(source)
     if not parts:

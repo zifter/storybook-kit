@@ -64,11 +64,14 @@ with the target (read-aloud time and the word range per language from
 
 Use the real setting's details in the beats. Check the sheet:
 
+Point `artifacts.outline` at the new file first, then check the book, so the check
+reads this version and not an older one (move the pointer back if it fails):
+
 ```sh
 python3 <skill-dir>/../story-write/scripts/story_check.py outline library/<book-id>
 ```
 
 It fails on missing columns, a row that is neither a scene ID nor `Cover`, duplicate
 scene IDs, an empty beat, page or action, and a total more than 20% outside the
-target; a total just outside the target and a missing `Cover` row are warnings. Point `artifacts.outline` at the file. Show the beat
+target; a total just outside the target and a missing `Cover` row are warnings. Show the beat
 sheet to the owner when they asked to see it, then [draft](../story-write/SKILL.md).

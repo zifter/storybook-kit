@@ -61,7 +61,8 @@ class BriefTests(StoryFixture):
         self.assertEqual(data["targets"]["en"]["words"], [260, 390])
         self.assertEqual(data["targets"]["en"]["limit"], [208, 468])
         self.assertEqual(data["targets"]["ru"]["words"], [210, 315])
-        self.assertEqual(data["likeness"], {"from_photos": False, "people": [], "photos": None})
+        self.assertEqual(data["likeness"], {"from_photos": False, "people": [], "photos": None, "consent": None,
+                                            "backends": None})
         self.assertEqual(data["warnings"], [])
         self.assertEqual(data["applies"], ["always", "bedtime", "franchise", "journey", "real-place"])
         self.assertEqual([n["name"] for n in data["names"]], ["Lev", "Glim", "Dad"])
@@ -164,7 +165,7 @@ class ReportTests(StoryFixture):
         data = self.check("report", self.book)
         self.assertTrue(data["ok"])
         self.assertEqual(data["manuscript"], "manuscript/v02.md")
-        self.assertEqual(data["score"], {"passed": 24, "applicable": 24, "must_failed": [], "should_failed": [],
+        self.assertEqual(data["score"], {"passed": 25, "applicable": 25, "must_failed": [], "should_failed": [],
                                          "overridden": []})
         self.assertEqual(data["stats"]["words"], 300)
         self.assertEqual(data["stats"]["minutes"], 2.3)
@@ -209,7 +210,7 @@ class ReportTests(StoryFixture):
         data = self.check("report", self.book, "--write")
         self.assertEqual(data["written"], ["checks/manuscript-v02.json", "checks/manuscript-v02.md"])
         markdown = (self.book / "checks/manuscript-v02.md").read_text(encoding="utf-8")
-        self.assertIn("Score: 24/24 rules passed", markdown)
+        self.assertIn("Score: 25/25 rules passed", markdown)
         self.assertIn("Read-aloud: about 2.3 min", markdown)
         # Same text, a changed verdict: the report is replaced.
         review = self.book / "checks/manuscript-v02.review.json"
@@ -364,6 +365,10 @@ class ApprovalTests(StoryFixture):
         self.assertIn("approval: ru: manuscript manuscript/v02.ru.md is not approved", out)
         self.approval("record", self.book, "--by", "owner")
         self.approval("record", self.book, "--by", "owner", "--language", "ru")
+        code, report = self.audit("--require-approval")
+        self.assertEqual(code, 1, "an approval without a passing check does not pass publication")
+        self.check("report", self.book, "--write")
+        self.check("translation", self.book, "--language", "ru", "--write")
         code, report = self.audit("--require-approval")
         self.assertEqual(code, 0, report)
         self.assertEqual(report["approval"]["status"], "approved")
