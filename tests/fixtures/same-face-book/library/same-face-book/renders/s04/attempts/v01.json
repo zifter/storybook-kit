@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "generator": "host-imagegen",
+  "backend": "host-tool",
+  "prompt": "scenes/S04/attempts/v01/prompt.md",
+  "checks": "scenes/S04/attempts/v01/checks.json",
+  "inputs": [],
+  "status": "succeeded",
+  "generator_session": "gen-session-1",
+  "created_at": "2026-12-18T10:00:00+00:00",
+  "finished_at": "2026-12-18T10:01:00+00:00",
+  "result": {
+    "path": "assets/images/29f4495cbbaef38b29c0f10d1b796795314d33b45edf5661bfc20797c725078b.png",
+    "sha256": "29f4495cbbaef38b29c0f10d1b796795314d33b45edf5661bfc20797c725078b",
+    "format": "png"
+  }
+}

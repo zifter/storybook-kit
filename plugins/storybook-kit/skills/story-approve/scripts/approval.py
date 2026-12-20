@@ -5,9 +5,11 @@
       writes manuscript_approval (the manuscript path and the SHA-256 of its
       read-aloud words) to project.json, at the top level for the primary text
       or in the translation
-  record <book> --cast --by TEXT [--date YYYY-MM-DD] [--note TEXT]
+  record <book> --cast --neutral-confirmed --by TEXT [--date YYYY-MM-DD] [--note TEXT]
       writes cast_approval: the art-book board's character turnaround sheets and
-      the height line-up, with the SHA-256 of each image
+      the height line-up, with the SHA-256 of each image. --neutral-confirmed is
+      required: the owner confirmed every turnaround face is neutral (identity, not
+      mood), stored as neutral_faces_confirmed
   check <book> [--primary | --language L | --cast] [--quiet]
       exit 0 when every requested text (or the cast) is approved and unchanged since
 
@@ -45,6 +47,7 @@ FIELD = "manuscript_approval"
 CAST = "cast_approval"
 LINEUP = ("lineup", "cast-lineup", "height-lineup")
 EXPRESSIONS = "-expressions"
+NEUTRAL = "neutral_faces_confirmed"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -109,10 +112,18 @@ def cast_state(root, project):
     changed += [f"{item_id} was removed" for item_id in approval["items"] if item_id not in items]
     if changed:
         return {**result, "status": "stale", "problem": "since the cast approval: " + ", ".join(changed)}
+    if approval.get(NEUTRAL) is not True:
+        return {**result, "status": "unconfirmed",
+                "problem": "the owner has not confirmed that the turnaround faces are neutral: check them, "
+                           "then record --cast --neutral-confirmed again"}
     return {**result, "status": "approved"}
 
 
-def record_cast(root, project, by, date, note):
+def record_cast(root, project, by, date, note, neutral=False):
+    if not neutral:
+        raise ValueError("ask the owner whether every turnaround sheet, its face close-up included, shows a "
+                         "neutral face (level brows, eyes forward, mouth closed and relaxed, head straight); "
+                         "redraw the sheets that do not, then pass --neutral-confirmed")
     board, items = cast_items(root, project)
     characters = [item for item in items if item not in LINEUP]
     if not characters:
@@ -125,7 +136,7 @@ def record_cast(root, project, by, date, note):
         if not path.is_file():
             raise ValueError(f"{item_id}: {image} does not exist")
         hashes[item_id] = digest(path)
-    approval = {"board": board, "items": hashes, "approved_by": by, "approved_on": date}
+    approval = {"board": board, "items": hashes, "approved_by": by, "approved_on": date, NEUTRAL: True}
     if note:
         approval["note"] = note
     project[CAST] = approval
@@ -343,7 +354,7 @@ def audit(root, project, required=False):
         else "partial"
     )
     cast = cast_state(root, project) if (project.get("artifacts") or {}).get("artbook_board") else None
-    if cast and cast["status"] in ("stale", "invalid"):
+    if cast and cast["status"] in ("stale", "invalid", "unconfirmed"):
         warnings.append(f"cast: {cast['problem']}")
     result = {"status": overall, "languages": found, "problems": problems, "warnings": warnings}
     if cast is not None:
@@ -453,6 +464,8 @@ def main():
     rec.add_argument("--note", help="what was approved or asked to change")
     rec.add_argument("--cast", action="store_true",
                      help="approve the cast: turnaround sheets and the height line-up on the active board")
+    rec.add_argument("--neutral-confirmed", action="store_true",
+                     help="with --cast (required): the owner confirmed every turnaround face is neutral")
     chk = sub.add_parser("check", help="exit 0 when the texts are approved and unchanged")
     chk.add_argument("book", type=Path)
     scope = chk.add_mutually_exclusive_group()
@@ -477,7 +490,8 @@ def main():
             if args.cast:
                 if args.language:
                     raise ValueError("--cast and --language exclude each other")
-                print(json.dumps(record_cast(root, project, args.by.strip(), args.date, args.note),
+                print(json.dumps(record_cast(root, project, args.by.strip(), args.date, args.note,
+                                             args.neutral_confirmed),
                                  indent=2, ensure_ascii=False))
                 return
             print(json.dumps(record(root, project, args.language, args.by.strip(), args.date, args.note,

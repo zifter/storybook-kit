@@ -113,7 +113,8 @@ audit also warns when the approval was given over failed rules or owner override
 and when render receipts predate it.
 
 The art book has a second gate for the cast: the owner approves the turnaround
-sheets and the height line-up with `approval.py record --cast` and every scene
+sheets (with neutral faces) and the height line-up with
+`approval.py record --cast --neutral-confirmed` and every scene
 render checks `approval.py check --cast` (see
 [story-artbook](../story-artbook/SKILL.md#cast-turnarounds-and-line-up)).
 

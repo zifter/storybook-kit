@@ -1,0 +1,37 @@
+{
+  "scene": "S06",
+  "spec": "scenes/S06/spec-v01.md",
+  "anchor": "Papa carried Kid home under the stars.",
+  "time": null,
+  "must_show": [
+    "Emotion: Papa — tired; shoulders low, slow steps",
+    "Emotion: Kid — sleepy; head on Papa's shoulder",
+    "Papa carries the sleepy Kid home",
+    "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+    "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec"
+  ],
+  "hands": [
+    "Papa's hands: five fingers each, left/right and palm side consistent with the action, no mirrored copies",
+    "Kid's hands: five fingers each, left/right and palm side consistent with the action, no mirrored copies"
+  ],
+  "people": [
+    {
+      "character": "papa",
+      "name": "Papa",
+      "emotion": "tired",
+      "hands": true
+    },
+    {
+      "character": "kid",
+      "name": "Kid",
+      "emotion": "sleepy",
+      "hands": true
+    }
+  ],
+  "continuity": [],
+  "must_not_show": [
+    "Papa with the default face of the turnaround sheet; any expression other than tired",
+    "Kid with the default face of the turnaround sheet; any expression other than sleepy",
+    "Characters other than those listed."
+  ]
+}

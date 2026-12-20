@@ -31,7 +31,7 @@ A book in several languages is one book folder with [translations](references/pr
 | write `unchecked` / `failing` | [story-write](../story-write/SKILL.md): `story_check.py report --write`, revise |
 | approve `missing` / `stale` | [story-approve](../story-approve/SKILL.md): show the full current text |
 | translate `open` | [story-translate](../story-translate/SKILL.md) for the listed languages |
-| cast `missing` / `stale` | [story-artbook](../story-artbook/SKILL.md#cast-turnarounds-and-line-up); `study_job.py <book> --next` lists the missing studies |
+| cast `missing` / `stale` / `unconfirmed` | [story-artbook](../story-artbook/SKILL.md#cast-turnarounds-and-line-up); `study_job.py <book> --next` lists the missing studies |
 | illustrate `not started` / `started` | [story-render](../story-render/SKILL.md), then [story-imagegen](../story-imagegen/SKILL.md) |
 | every stage done | [story-review](../story-review/SKILL.md) and the [release procedure](references/release.md) |
 | `legacy` | [Books made before the story pipeline](#books-made-before-the-story-pipeline) |
@@ -61,14 +61,14 @@ Adding or removing a person (Mum joins the hike), or deciding that the character
 
 1. A new brief version with the new Cast and Likeness; the photos stay where the owner keeps them, outside the book and any repository.
 2. The text changes go through [write](../story-write/SKILL.md) (self-review, story rule R24) and [approval](../story-approve/SKILL.md) again.
-3. New [turnaround sheets and a height line-up](../story-artbook/SKILL.md#cast-turnarounds-and-line-up), approved by the owner with `approval.py record --cast`.
+3. New [turnaround sheets and a height line-up](../story-artbook/SKILL.md#cast-turnarounds-and-line-up), approved by the owner with `approval.py record --cast --neutral-confirmed`.
 4. Only then redraw the scenes that show the changed people.
 
 ## Illustration stages
 
 7. [Anchor scenes](../story-write/SKILL.md#anchor-scenes-after-approval): register the characters and link their states throughout the manuscript, and record places, props and time of day in the [world register](references/world.md).
 8. [Find references](../story-references/SKILL.md) for the visual direction and the characters in the register.
-9. [Build an art book](../story-artbook/SKILL.md) to establish visual examples, subject states, and scene criteria. The cast comes first: a turnaround sheet per character and a height line-up made from them, approved by the owner (`approval.py record --cast`) **before any scene is rendered**.
+9. [Build an art book](../story-artbook/SKILL.md) to establish visual examples, subject states, and scene criteria. The cast comes first: a turnaround sheet per character and a height line-up made from them, approved by the owner (`approval.py record --cast --neutral-confirmed`) **before any scene is rendered**.
 10. [Render](../story-render/SKILL.md) to compose prompts and jobs from the project files, and [generate images](../story-imagegen/SKILL.md) with the backend the current agent can use.
 11. [Review](../story-review/SKILL.md) to check candidates, track open issues, and assemble a book if requested. Every deliverable follows the one [release procedure](references/release.md): `audit_project.py --release`, then `build_edition.py --release`.
 

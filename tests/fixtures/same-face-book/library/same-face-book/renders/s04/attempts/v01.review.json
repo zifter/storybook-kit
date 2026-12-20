@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "scene": "S04",
+  "receipt": "renders/s04/attempts/v01.json",
+  "image": "assets/images/29f4495cbbaef38b29c0f10d1b796795314d33b45edf5661bfc20797c725078b.png",
+  "image_sha256": "29f4495cbbaef38b29c0f10d1b796795314d33b45edf5661bfc20797c725078b",
+  "reviewer": {
+    "agent": "synthetic-reviewer",
+    "session": "review-session-7",
+    "role": "fresh-eyes"
+  },
+  "generator_session": "gen-session-1",
+  "stage": "compared",
+  "faces": [
+    {
+      "character": "papa",
+      "observed": {
+        "brows": "one raised",
+        "gaze": "sideways",
+        "mouth": "pursed 'o'",
+        "tilt": "left"
+      },
+      "planned": "surprised",
+      "matches_plan": true,
+      "same_as": []
+    },
+    {
+      "character": "kid",
+      "observed": {
+        "brows": "knitted",
+        "gaze": "forward",
+        "mouth": "pressed lips",
+        "tilt": "forward"
+      },
+      "planned": "determined",
+      "matches_plan": true,
+      "same_as": []
+    }
+  ],
+  "hands": [
+    {
+      "character": "kid",
+      "visible": 2,
+      "fingers": [
+        5,
+        5
+      ],
+      "left_right_clear": false,
+      "palm_side_consistent": true,
+      "mirrored_copy": true,
+      "verdict": "pass",
+      "note": "two flat hands on the stone, drawn as copies of each other"
+    }
+  ],
+  "checks": [
+    {
+      "check": "Emotion: Papa — surprised; eyebrows up, stepping back",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Emotion: Kid — determined; both hands flat on the stone, leaning in",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid pushes a round stone",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid's hands: five fingers each, left/right and palm side consistent with the action, no mirrored copies",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa with the default face of the turnaround sheet; any expression other than surprised",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid with the default face of the turnaround sheet; any expression other than determined",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Characters other than those listed.",
+      "verdict": "pass",
+      "observation": "seen"
+    }
+  ],
+  "verdict": "pass",
+  "overrides": []
+}

@@ -1,0 +1,53 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "id": "S01",
+      "kind": "scene",
+      "selected": {
+        "image": "assets/images/5d5c4aeeab0c556dc44e43363e46613583b18ebff493e91a4f51203ad0be99e8.png",
+        "attempt": "renders/s01/attempts/v01.json"
+      }
+    },
+    {
+      "id": "S02",
+      "kind": "scene",
+      "selected": {
+        "image": "assets/images/7c5cb02bb6ad28dda6a1b81f176c4d3b4347510919bfe9e8169876d1bd9b8b18.png",
+        "attempt": "renders/s02/attempts/v01.json"
+      }
+    },
+    {
+      "id": "S03",
+      "kind": "scene",
+      "selected": {
+        "image": "assets/images/ab91f99620f0193bf6b06bebedb1388b43ceb3b05647bb6b39de0b6525fedce7.png",
+        "attempt": "renders/s03/attempts/v01.json"
+      }
+    },
+    {
+      "id": "S04",
+      "kind": "scene",
+      "selected": {
+        "image": "assets/images/29f4495cbbaef38b29c0f10d1b796795314d33b45edf5661bfc20797c725078b.png",
+        "attempt": "renders/s04/attempts/v01.json"
+      }
+    },
+    {
+      "id": "S05",
+      "kind": "scene",
+      "selected": {
+        "image": "assets/images/dfce615696752ff81479fb81af936c75cb439acbc502bdc66d16905b8aab4143.png",
+        "attempt": "renders/s05/attempts/v01.json"
+      }
+    },
+    {
+      "id": "S06",
+      "kind": "scene",
+      "selected": {
+        "image": "assets/images/83a1d5d60b3c5d8188433ffe06af9ca912f4ddcdf232a7804280c5f42d3e4f71.png",
+        "attempt": "renders/s06/attempts/v01.json"
+      }
+    }
+  ]
+}

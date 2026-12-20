@@ -11,11 +11,12 @@ description: Check illustrations against the manuscript, art book, and scene cri
 - **Stop when:**
   - `audit_project.py --release` reports a problem before a deliverable is built.
   - a criterion cannot be checked from the image.
-- **Leaves:** selections in the render inventory and editions built with the [release procedure](../story-workflow/references/release.md).
+  - you generated the image yourself: its review is a [fresh-eyes review](#fresh-eyes-review) by another session.
+- **Leaves:** a fresh-eyes review record (`vNN.review.json`) per reviewed image, selections in the render inventory and editions built with the [release procedure](../story-workflow/references/release.md).
 
 Scripts are named relative to `<skill-dir>`, the folder that holds this SKILL.md (for example the plugin cache of the host). Run them with that path from the workspace that holds the book, with Python 3.11 or newer: the book path stays relative to your working directory.
 
-Open the images and compare their recorded inputs with the current versions in the [project files](../story-workflow/references/project.md). Record whether each required criterion passes, fails, or cannot be checked, with a specific observation. Look at action, subject state and appearance, key objects, composition, and any reserved text area.
+Open the images and compare their recorded inputs with the current versions in the [project files](../story-workflow/references/project.md). Record whether each required criterion passes, fails, or cannot be checked, with a specific observation, in the image's review record `renders/<job>/attempts/vNN.review.json` ([format](../story-workflow/references/project.md#review-records)), written by a [fresh-eyes reviewer](#fresh-eyes-review); `review.md` is only a human summary and no script reads it. Look at action, subject state and appearance, faces and hands, key objects, composition, and any reserved text area.
 
 For a library book, run [audit_project.py](scripts/audit_project.py) with its
 project directory. Check unresolved character and state links, scenes lacking an
@@ -37,12 +38,18 @@ check each picture against the brief's Avoid list too.
 Its `emotions` section reads the latest spec of every scene with visible characters
 in the character register: it warns when a visible character has no
 `Emotion: <name> — <emotion>; <body language>` line in Must show or no body language,
-when Must not show does not rule out the default sheet expression, and when one
-expression fills more than half of a character's (or the book's) scene emotions
-across four scenes or more. `--require-emotions` makes these problems; use it before a
-full series. In the image review, check that each character's face and body show the
-spec's emotion, not the turnaround sheet's, and look at the contact sheet for the same
-face repeated scene after scene.
+when no Must not show bullet names the character together with its default or
+turnaround face, and when one expression family fills more than 40% of a
+character's scene emotions (half of the book's) across four scenes or more, or four
+of a character's scenes in a row. Labels that draw one face count as one family
+(puzzled, curious, thinking and wondering are one face;
+[expression-families.json](../story-write/references/expression-families.json)).
+`--require-emotions` makes these problems; use it before a full series.
+These checks read the spec text only. What the images show is checked by the `review`
+and `faces` sections: the `review` section reads the review record of every selected
+scene image and the `faces` section compares the observed faces across scenes (see
+[Fresh-eyes review](#fresh-eyes-review)). Without `--require-review` they warn;
+with it, and in `--release`, they fail.
 Its `approval` section warns when the approval was given over failed rules or owner
 overrides, when render receipts predate the approval, and when the cast approval
 (turnaround sheets and line-up) is stale. The audit and the other scripts need
@@ -60,18 +67,71 @@ from the project ID or `artifacts.contact_sheet` is not the HTML gallery.
 
 ## Check each batch against its checks
 
-Each composed attempt has a `checks.json` with the scene's must-show items, the continuity constraints from the world register and the must-not-show items. After every batch, tile the new candidates with [contact_sheet.py](scripts/contact_sheet.py) `--candidates` and look at the sheet, then open full-size crops where a check needs detail. Record each check as pass, fail or cannot check with a short observation in `review.md`. Check in particular:
+Each composed attempt has a `checks.json` with the scene's must-show items (the `Emotion:` lines among them), a hands check for every character whose hands the spec puts to work, the continuity constraints from the world register and the must-not-show items. After every batch, tile the new candidates with [contact_sheet.py](scripts/contact_sheet.py) `--candidates` and look at the sheet to spot gross defects, then hand each image you would select to a [fresh-eyes reviewer](#fresh-eyes-review): at thumbnail size a face is a few pixels across, so faces and hands are judged on full-size crops. Check in particular:
 
 - the background against the world register: buildings that should not exist yet or any more, a destroyed place drawn intact;
 - the time of day, including what windows and doorways show;
 - extra or duplicated characters, buildings and props;
-- each visible character's costume and state against the reference.
+- each visible character's costume and state against the reference;
+- each face and each visible hand (the checklist below).
 
 A defect shared by several frames points at a missing constraint: fix the world register or the spec and recompose before regenerating.
 
+## Fresh-eyes review
+
+The agent that generated an image never reviews it: it saw the prompt and sees what it
+asked for. The review is done by a **different agent or session** (in Claude Code a
+subagent, in Orca a dispatched worker, in Codex a new session) that gets only the
+image, the spec's Anchor, the `Emotion:` lines, the expression sheet and `checks.json`,
+**not** the prompt. The receipt records the generator's session (`generate.py` and
+`record_attempt.py` take `--session` or `$STORYBOOK_SESSION`); the audit fails a record
+whose reviewer session equals it.
+
+The reviewer writes the record in two passes:
+
+1. **Blind description first**, before reading the planned emotions:
+   `review_record.py start <book> <scene> --session <reviewer-session> --agent <name>`
+   writes `vNN.review.json` next to the selected image's receipt (`--receipt` for a
+   candidate) with one empty `faces` entry per visible character and a `hands` entry
+   per character whose hands the spec puts to work, and nothing about the plan. For
+   each visible character write `observed`: brows, gaze direction, mouth shape and
+   head tilt (a back view: `"face_visible": false` and a note). For each visible hand
+   write the finger count, which hand it is (`left_right_clear`), whether palm or back
+   fits the action (`palm_side_consistent`), and whether it is a mirrored copy of the
+   other hand (`mirrored_copy`).
+2. **Then compare with the plan**: `review_record.py compare <book> <scene>` refuses
+   while a face or hand is undescribed, then adds each character's planned emotion and
+   every line of `checks.json` with an empty verdict. Set `matches_plan` per face, a
+   verdict (`pass`, `fail`, `cannot_check`) and an observation per check, and the
+   record's `verdict`.
+
+Checklist, for every image:
+
+- Does each face show the spec's emotion at reading size, or the turnaround sheet's
+  default face?
+- Is this character's face (brows, gaze, mouth, tilt) the same as in another scene?
+  Name the scene (`same_as`).
+- Hands: five fingers on each visible hand; thumb on the correct side for left or
+  right; palm or back consistent with the action (pushing means palms on the surface,
+  backs toward the viewer); no two hands drawn as mirrored copies; each hand on the
+  correct arm.
+
+`review_record.py check <book>` (and the audit with `--require-review`) fails when a
+selected scene image has no record, the record's `image_sha256` is not the selected
+image, the reviewer session is the generator session or the generator session is
+unknown, a visible character has no `faces` entry, a hands entry shows a defect, a
+check has no verdict, or anything is `fail` (or `matches_plan` false, or `same_as`
+names a scene) without an owner override (`"overrides": [{"check": "<the check, or
+faces:<id>, hands:<id>, verdict>", "by": "owner", "note": "<what the owner said>"}]`).
+The `faces` section fails when one character's observed brows, gaze and mouth repeat
+in more than three scenes, or in three or more that make up over 30% of the
+character's reviewed scenes (an owner override `faces:<id>:repeat` accepts it, for
+example a character asleep in several scenes). Fix a failure by recomposing and
+regenerating the scene, not by editing the record.
+
 ## Review the sequence
 
-Put the selected frames side by side in reading order, labelled with stable scene IDs. Open the sheet alongside the approved visual references. Compare the same subject across non-adjacent frames, and check neighbouring frames for repeated compositions, changes in costume or setting, visual clues, and reveals. Use full-size images for details hidden in a thumbnail. Record specific frame IDs and observations before selecting frames for assembly.
+Put the selected frames side by side in reading order, labelled with stable scene IDs. Open the sheet alongside the approved visual references. Compare the same subject across non-adjacent frames, each character's face included (the same brows, gaze and mouth in scene after scene is a defect even when each frame matches its label), and check neighbouring frames for repeated compositions, changes in costume or setting, visual clues, and reveals. Use full-size images for details hidden in a thumbnail. Record specific frame IDs and observations before selecting frames for assembly.
 
 When comparing candidates, check that they differ in meaningful ways. For a redraw, point to the exact candidate and what must change, then rerun the continuity check on frames that share the corrected prop, character or setting.
 

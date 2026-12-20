@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "source_manuscript": "manuscript/v01.md",
+  "manuscript": "manuscript/v01.md",
+  "characters": [
+    {
+      "id": "papa",
+      "name": "Papa",
+      "prompt": "a tall man with a short beard, green coat",
+      "states": [
+        {
+          "id": "default",
+          "reference_item": "papa"
+        }
+      ]
+    },
+    {
+      "id": "kid",
+      "name": "Kid",
+      "prompt": "a small child with a red hat, yellow raincoat",
+      "states": [
+        {
+          "id": "default",
+          "reference_item": "kid"
+        }
+      ]
+    }
+  ],
+  "scenes": {
+    "S01": {
+      "visible": [
+        {
+          "character": "papa",
+          "state": "default"
+        },
+        {
+          "character": "kid",
+          "state": "default"
+        }
+      ],
+      "interactions": []
+    },
+    "S02": {
+      "visible": [
+        {
+          "character": "papa",
+          "state": "default"
+        },
+        {
+          "character": "kid",
+          "state": "default"
+        }
+      ],
+      "interactions": []
+    },
+    "S03": {
+      "visible": [
+        {
+          "character": "papa",
+          "state": "default"
+        },
+        {
+          "character": "kid",
+          "state": "default"
+        }
+      ],
+      "interactions": []
+    },
+    "S04": {
+      "visible": [
+        {
+          "character": "papa",
+          "state": "default"
+        },
+        {
+          "character": "kid",
+          "state": "default"
+        }
+      ],
+      "interactions": []
+    },
+    "S05": {
+      "visible": [
+        {
+          "character": "papa",
+          "state": "default"
+        },
+        {
+          "character": "kid",
+          "state": "default"
+        }
+      ],
+      "interactions": []
+    },
+    "S06": {
+      "visible": [
+        {
+          "character": "papa",
+          "state": "default"
+        },
+        {
+          "character": "kid",
+          "state": "default"
+        }
+      ],
+      "interactions": []
+    }
+  }
+}

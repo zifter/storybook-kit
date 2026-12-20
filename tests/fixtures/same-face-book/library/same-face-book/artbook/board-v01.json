@@ -1,0 +1,45 @@
+{
+  "schema_version": 1,
+  "version": "v01",
+  "selected_style": "flat",
+  "items": [
+    {
+      "id": "flat",
+      "kind": "style",
+      "title": "Flat gouache",
+      "image": "artbook/style-flat.png",
+      "revision": "r1",
+      "prompt": "artbook/style-flat.txt"
+    },
+    {
+      "id": "papa",
+      "kind": "character",
+      "title": "Papa turnaround",
+      "image": "artbook/papa.png"
+    },
+    {
+      "id": "kid",
+      "kind": "character",
+      "title": "Kid turnaround",
+      "image": "artbook/kid.png"
+    },
+    {
+      "id": "papa-expressions",
+      "kind": "character",
+      "title": "Papa expressions",
+      "image": "artbook/papa-expressions.png"
+    },
+    {
+      "id": "kid-expressions",
+      "kind": "character",
+      "title": "Kid expressions",
+      "image": "artbook/kid-expressions.png"
+    },
+    {
+      "id": "lineup",
+      "kind": "scene",
+      "title": "Cast line-up",
+      "image": "artbook/lineup.png"
+    }
+  ]
+}

@@ -208,6 +208,7 @@ def cast_status_line(state: dict | None) -> str:
         "the agent runs approval.py record --cast (story-artbook)",
         "stale": str(state.get("problem") or "changed since the approval"),
         "invalid": str(state.get("problem") or "invalid"),
+        "unconfirmed": str(state.get("problem") or "the neutral turnaround faces are not confirmed"),
     }.get(status, status)
     return (
         '<p class="cast-approval">Cast approval: '

@@ -1,0 +1,16 @@
+{
+  "schema_version": 1,
+  "id": "same-face-book",
+  "title": "The Lantern Walk",
+  "genre": "everyday",
+  "age": "4-6",
+  "language": "en",
+  "summary": "A synthetic test book: Papa and Kid walk through a park with a paper lantern.",
+  "artifacts": {
+    "manuscript": "manuscript/v01.md",
+    "characters": "characters/index.json",
+    "artbook_board": "artbook/board-v01.json",
+    "render_inventory": "artbook/render-inventory.json",
+    "cover": "artbook/cover.png"
+  }
+}

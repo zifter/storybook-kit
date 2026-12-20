@@ -2,6 +2,7 @@
 
 import datetime
 import json
+import os
 import re
 import shutil
 import sys
@@ -17,6 +18,14 @@ __all__ = ["effective_settings", "plan", "project_path", "read_object", "snapsho
 
 RECEIPT = re.compile(r"v([0-9]+)\.json$")
 UNRESOLVED = ("requested", "unknown")
+SESSION_ENV = "STORYBOOK_SESSION"
+
+
+def session_id(value=None):
+    """The generating agent session: --session, else $STORYBOOK_SESSION, else None.
+    The review record compares it with the reviewer's session."""
+    value = (value if value is not None else os.environ.get(SESSION_ENV, "")).strip()
+    return value or None
 
 
 def now():
@@ -52,7 +61,7 @@ def approval_digest(root):
     return approval.get("text_sha256") if isinstance(approval, dict) else None
 
 
-def open_receipt(root, job, backend, effective=None):
+def open_receipt(root, job, backend, effective=None, session=None):
     """Create the next receipt for a job in the `planned` state and return its path."""
     folder = project_path(root, f"renders/{job['id']}/attempts")
     folder.mkdir(parents=True, exist_ok=True)
@@ -83,6 +92,8 @@ def open_receipt(root, job, backend, effective=None):
     }
     if effective is not None:
         receipt["effective"] = effective
+    if session:
+        receipt["generator_session"] = session
     if job.get("checks"):
         try:
             receipt["checks_sha256"] = digest(project_path(root, job["checks"]))

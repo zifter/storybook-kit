@@ -1,0 +1,85 @@
+{
+  "schema_version": 1,
+  "scene": "S03",
+  "receipt": "renders/s03/attempts/v01.json",
+  "image": "assets/images/ab91f99620f0193bf6b06bebedb1388b43ceb3b05647bb6b39de0b6525fedce7.png",
+  "image_sha256": "ab91f99620f0193bf6b06bebedb1388b43ceb3b05647bb6b39de0b6525fedce7",
+  "reviewer": {
+    "agent": "synthetic-reviewer",
+    "session": "review-session-7",
+    "role": "fresh-eyes"
+  },
+  "generator_session": "gen-session-1",
+  "stage": "compared",
+  "faces": [
+    {
+      "character": "papa",
+      "observed": {
+        "brows": "one raised",
+        "gaze": "sideways",
+        "mouth": "pursed 'o'",
+        "tilt": "left"
+      },
+      "planned": "puzzled",
+      "matches_plan": true,
+      "same_as": []
+    },
+    {
+      "character": "kid",
+      "observed": {
+        "brows": "level",
+        "gaze": "down",
+        "mouth": "closed",
+        "tilt": "forward"
+      },
+      "planned": "curious",
+      "matches_plan": true,
+      "same_as": []
+    }
+  ],
+  "hands": [],
+  "checks": [
+    {
+      "check": "Emotion: Papa — puzzled; head bent over the map",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Emotion: Kid — curious; leaning in to see the map",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa reads the map",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa with the default face of the turnaround sheet; any expression other than puzzled",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid with the default face of the turnaround sheet; any expression other than curious",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Characters other than those listed.",
+      "verdict": "pass",
+      "observation": "seen"
+    }
+  ],
+  "verdict": "pass",
+  "overrides": []
+}

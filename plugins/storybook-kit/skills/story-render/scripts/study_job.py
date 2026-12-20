@@ -48,6 +48,13 @@ from style_status import project_path, read_object, selected_style
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "story-approve/scripts"))
 import approval  # noqa: E402
 
+# A turnaround sheet is identity, not mood: every scene's expression comes from the
+# expression sheet and the spec, so the sheet's own face must be neutral.
+NEUTRAL_FACE = (
+    "FACE\nDraw every view and the face close-up with a neutral, relaxed face: level brows, eyes "
+    "forward, mouth closed and relaxed, head straight. No smile, smirk, raised brow or pout: the sheet "
+    "is identity, not mood."
+)
 KINDS = ("style", "character", "expressions", "lineup", "place", "prop", "cover")
 DECISIONS = {
     "style": "the owner chooses one style option (Studio's art book, or selected_style on the board)",
@@ -91,6 +98,8 @@ def study(root, job_id, kind, brief, style_id=None, extra=(), aspect=None, gener
     if not text:
         raise ValueError(f"{brief} is empty")
     inputs, style_used, blocks = [], None, [text]
+    if kind == "character":
+        blocks.append(NEUTRAL_FACE)
     if kind != "style":
         board = read_board(root, project)
         if board is None:

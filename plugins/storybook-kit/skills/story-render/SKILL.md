@@ -44,6 +44,17 @@ adds the job to `renders/plan.json`. A world subject listed as visible in a scen
 it does not exist stops the job; a state with no `prompt` of its own is described by
 its `description`.
 
+Faces and hands get their own handling. A character's turnaround sheet is attached
+for identity only ("match face shape, hair, proportions and clothing; do not copy the
+facial expression or head tilt from this sheet"); the character's expression sheet
+(`<character>-expressions`) is attached after it with "use only the row labelled
+`<emotion>`" from the spec's `Emotion:` line. Those lines move out of MUST SHOW into a
+`FACES AND BODY` block right after the characters, together with a hands line for
+every character the spec puts to work with its hands (push, hold, carry, point, ...,
+or the Russian equivalents). `checks.json` gets a `hands` check for each of them and a
+`people` list (character, emotion, hands) that the [fresh-eyes review
+record](../story-review/SKILL.md#fresh-eyes-review) is checked against.
+
 The composed prompt spells out what a generator otherwise invents: subjects that
 do not exist yet or any more, how a changed place looks if it shows up in the
 background, what a window shows at night, no extra characters and no duplicated

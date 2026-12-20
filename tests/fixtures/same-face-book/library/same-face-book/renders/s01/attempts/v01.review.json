@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "scene": "S01",
+  "receipt": "renders/s01/attempts/v01.json",
+  "image": "assets/images/5d5c4aeeab0c556dc44e43363e46613583b18ebff493e91a4f51203ad0be99e8.png",
+  "image_sha256": "5d5c4aeeab0c556dc44e43363e46613583b18ebff493e91a4f51203ad0be99e8",
+  "reviewer": {
+    "agent": "synthetic-reviewer",
+    "session": "review-session-7",
+    "role": "fresh-eyes"
+  },
+  "generator_session": "gen-session-1",
+  "stage": "compared",
+  "faces": [
+    {
+      "character": "papa",
+      "observed": {
+        "brows": "one raised",
+        "gaze": "sideways",
+        "mouth": "pursed 'o'",
+        "tilt": "left"
+      },
+      "planned": "calm",
+      "matches_plan": true,
+      "same_as": []
+    },
+    {
+      "character": "kid",
+      "observed": {
+        "brows": "level",
+        "gaze": "forward",
+        "mouth": "open smile",
+        "tilt": "straight"
+      },
+      "planned": "excited",
+      "matches_plan": true,
+      "same_as": []
+    }
+  ],
+  "hands": [
+    {
+      "character": "papa",
+      "visible": 2,
+      "fingers": [
+        5,
+        5
+      ],
+      "left_right_clear": true,
+      "palm_side_consistent": true,
+      "mirrored_copy": false,
+      "verdict": "pass",
+      "note": ""
+    }
+  ],
+  "checks": [
+    {
+      "check": "Emotion: Papa — calm; hands in pockets",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Emotion: Kid — excited; bouncing on toes",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa and Kid at the park gate",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa's hands: five fingers each, left/right and palm side consistent with the action, no mirrored copies",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Papa with the default face of the turnaround sheet; any expression other than calm",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Kid with the default face of the turnaround sheet; any expression other than excited",
+      "verdict": "pass",
+      "observation": "seen"
+    },
+    {
+      "check": "Characters other than those listed.",
+      "verdict": "pass",
+      "observation": "seen"
+    }
+  ],
+  "verdict": "pass",
+  "overrides": []
+}

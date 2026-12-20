@@ -108,11 +108,22 @@ book folder:
    A translation's approval goes stale when the primary's words change.
 
 Illustration starts with the cast: a turnaround sheet per character (front,
-three-quarter both sides, profile, back, face close-up), an expression sheet per main
-character (eight to ten emotions) and a height line-up made from them, approved by
-the owner (`approval.py record --cast`) before any scene is drawn. Every scene spec
-then gives each visible character the emotion and body language of that moment, and
-the audit's `emotions` section flags a book where one expression fills most scenes.
+three-quarter both sides, profile, back, face close-up) drawn with a neutral face, an
+expression sheet per main character (eight to ten emotions) and a height line-up made
+from them, approved by the owner (`approval.py record --cast --neutral-confirmed`)
+before any scene is drawn. Every scene spec then gives each visible character the
+emotion and body language of that moment. The prompt composer attaches the
+turnaround sheet for identity only, the expression sheet with the row of that
+emotion, and a FACES AND BODY block with the emotions and, when the scene puts a
+character's hands to work, a distinct left and right hand. The audit's `emotions`
+section flags a book where one expression family fills most scenes.
+
+Every selected illustration then gets a **fresh-eyes review**: another agent session
+than the one that drew it describes each face (brows, gaze, mouth, tilt) and each
+hand (fingers, left or right, palm or back, mirrored copy) before it reads the plan,
+then compares, and `review_record.py` writes `vNN.review.json` next to the receipt.
+The release check fails on a missing or failed review, a review from the generating
+session, or one character's face repeated across scenes.
 A likeness from the owner's photos goes into those sheets; the photos themselves are
 never copied into the book.
 
@@ -135,8 +146,12 @@ python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py translat
 python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py record library/<book-id> --by owner
 python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py check library/<book-id> --primary
 # Record and check the owner's approval of the turnaround sheets and the line-up
-python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py record library/<book-id> --cast --by owner
+python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py record library/<book-id> --cast --neutral-confirmed --by owner
 python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py check library/<book-id> --cast
+# Fresh-eyes review of a scene image, in another session than the generator's
+python3 plugins/storybook-kit/skills/story-review/scripts/review_record.py start library/<book-id> S04 --session <reviewer-session>
+python3 plugins/storybook-kit/skills/story-review/scripts/review_record.py compare library/<book-id> S04
+python3 plugins/storybook-kit/skills/story-review/scripts/review_record.py check library/<book-id> --quiet
 ```
 
 The `report` reads the agent's verdicts for the rules a script cannot judge (does
@@ -349,10 +364,14 @@ scenes and illustrations, and the audit checks every language.
 
 Before any deliverable, follow the one
 [release procedure](plugins/storybook-kit/skills/story-workflow/references/release.md):
-`audit_project.py --release` requires the approvals and the catalog, the primary
+`audit_project.py --release` requires the approvals and the catalog, the scene
+emotions (`--require-emotions`), a passing fresh-eyes review of every selected
+illustration with no face repeated across scenes (`--require-review`), the primary
 language, scenes aligned in every language, a readable illustration for every scene
 whose selection matches its receipt, current editions and a folder named by the
-project ID; `build_edition.py --release` refuses to write while it fails.
+project ID; `build_edition.py --release` refuses to write while it fails. A catalog
+that publishes books runs `--release --quiet` (not only `--require-catalog`, which
+checks no pictures).
 
 ```sh
 python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py library/<book-id> --release --quiet
@@ -393,20 +412,20 @@ breaking change.
 
 Pin the Kit by tag or by commit:
 
-- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.11.0`.
-- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.11.0` (it records
-  `"ref": "v0.11.0"` in the marketplace source; see the ya-place example below). To move
+- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.12.0`.
+- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.12.0` (it records
+  `"ref": "v0.12.0"` in the marketplace source; see the ya-place example below). To move
   to a new release, change the ref and run `claude plugin marketplace update storybook-kit`.
 - Code that runs the scripts: keep a lock file with the repository, tag and commit and
   check out that commit, as Libra does with `publish/kit.lock.json`:
 
   ```sh
   git clone --quiet https://github.com/zifter/storybook-kit "$KIT_DIR"
-  git -C "$KIT_DIR" checkout --quiet v0.11.0   # or the commit from the lock file
+  git -C "$KIT_DIR" checkout --quiet v0.12.0   # or the commit from the lock file
   python3 "$KIT_DIR/plugins/storybook-kit/skills/story-review/scripts/audit_project.py" library/<book-id>
   ```
 
-  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.11.0`.
+  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.12.0`.
 
 The scripts are command-line tools, not an importable Python package: call them as
 processes and read their JSON output and the files they write.
@@ -440,7 +459,7 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 1. **Plugin for the project's agents, pinned.** From the repository root:
 
    ```sh
-   claude plugin marketplace add zifter/storybook-kit#v0.11.0 --scope project
+   claude plugin marketplace add zifter/storybook-kit#v0.12.0 --scope project
    claude plugin install storybook-kit@storybook-kit --scope project
    ```
 
@@ -451,14 +470,14 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
    {
      "extraKnownMarketplaces": {
        "storybook-kit": {
-         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.11.0" }
+         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.12.0" }
        }
      },
      "enabledPlugins": { "storybook-kit@storybook-kit": true }
    }
    ```
 
-   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.11.0`
+   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.12.0`
    and `codex plugin add storybook-kit@storybook-kit`.
 2. **Where books live.** Working books in `content/library/<book-id>/` (Kit book
    format, committed; images are stored once by content hash). The deployable
@@ -477,7 +496,7 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 5. **Pinned scripts for the import.** Add `scripts/storybook-kit.lock.json`:
 
    ```json
-   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.11.0", "commit": "<commit of v0.11.0>" }
+   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.12.0", "commit": "<commit of v0.12.0>" }
    ```
 
    and `scripts/import-book.mjs <book-id>` (with `"book:import": "node scripts/import-book.mjs"`

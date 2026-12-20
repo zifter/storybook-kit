@@ -1,0 +1,36 @@
+{
+  "scene": "S01",
+  "spec": "scenes/S01/spec-v01.md",
+  "anchor": "Papa and Kid stopped at the park gate.",
+  "time": null,
+  "must_show": [
+    "Emotion: Papa — calm; hands in pockets",
+    "Emotion: Kid — excited; bouncing on toes",
+    "Papa and Kid at the park gate",
+    "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+    "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec"
+  ],
+  "hands": [
+    "Papa's hands: five fingers each, left/right and palm side consistent with the action, no mirrored copies"
+  ],
+  "people": [
+    {
+      "character": "papa",
+      "name": "Papa",
+      "emotion": "calm",
+      "hands": true
+    },
+    {
+      "character": "kid",
+      "name": "Kid",
+      "emotion": "excited",
+      "hands": false
+    }
+  ],
+  "continuity": [],
+  "must_not_show": [
+    "Papa with the default face of the turnaround sheet; any expression other than calm",
+    "Kid with the default face of the turnaround sheet; any expression other than excited",
+    "Characters other than those listed."
+  ]
+}
