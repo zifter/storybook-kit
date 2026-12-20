@@ -1,0 +1,8 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {"id": "s01", "kind": "scene", "selected": {"image": "assets/s01-c.png", "attempt": "renders/s01/attempts/v03.json"}},
+    {"id": "s02", "kind": "scene", "selected": {"image": "assets/s02-b.png", "attempt": "renders/s02/attempts/v03.json"}},
+    {"id": "s03", "kind": "scene", "selected": {"image": "assets/s03-a.png", "attempt": "renders/s03/attempts/v01.json"}}
+  ]
+}

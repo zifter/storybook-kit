@@ -1,0 +1,8 @@
+{
+  "board_version": "v01",
+  "selected_style": "pencil",
+  "comments": [
+    {"id": "c1", "item_id": "pencil", "text": "Nobody asked me about the style. Use the picture I sent instead.", "created_at": "2026-11-05T09:00:00+00:00"},
+    {"id": "c2", "item_id": "mia", "text": "Mia looks older than five here.", "created_at": "2026-11-05T09:05:00+00:00"}
+  ]
+}

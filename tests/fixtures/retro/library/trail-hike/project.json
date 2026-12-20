@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "id": "trail-hike",
+  "title": "Up the Goddess Trail",
+  "genre": "adventure",
+  "age": "5-7",
+  "language": "en",
+  "summary": "A family hikes a coastal trail in Cyprus and finds the way back after the path splits.",
+  "artifacts": {
+    "brief": "brief/v02.md",
+    "manuscript": "manuscript/v03.md",
+    "references": "references/v02.md",
+    "artbook": "artbook/v02.md",
+    "artbook_board": "artbook/board-v02.json",
+    "render_inventory": "artbook/render-inventory.json"
+  }
+}

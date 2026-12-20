@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "id": "trail-hike-ru",
+  "title": "Тропой богини",
+  "language": "ru",
+  "artifacts": {
+    "manuscript": "manuscript/v01.md"
+  }
+}

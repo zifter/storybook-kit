@@ -1,0 +1,74 @@
+## ADDED Requirements
+
+### Requirement: Retrospective skill
+
+The plugin SHALL provide a skill `story-retro` that, for one book folder and an optional notes file with the owner's feedback, finds process problems by stage: `intake`, `story`, `references`, `style`, `characters`, `imagegen`, `audit`, `translation` or `other`. Each finding SHALL record what happened with evidence paths, the root cause in the process or a named skill, and the cost in rewrites, regenerations or other counts.
+
+#### Scenario: Retro of a finished book
+
+- **WHEN** the user asks for a retrospective of `library/trail-hike` with an owner notes file
+- **THEN** the agent writes `library/trail-hike/retro/<date>.md` and `library/trail-hike/retro/<date>.json` with findings grouped by stage
+
+### Requirement: Retrospective only proposes
+
+The retrospective SHALL write only under the book's `retro/` folder and SHALL NOT edit other skills, the book's files, its selections or `project.json`. Each proposal SHALL name the skill, a file inside that skill's folder, the exact text or diff, the expected effect and the findings it addresses.
+
+#### Scenario: Proposal for a missing rule
+
+- **WHEN** a finding's root cause is a missing rule in a skill
+- **THEN** the report contains a proposal with that skill's file and the text to add, and no skill file changes
+
+### Requirement: Evidence timeline
+
+`story-retro/scripts/retro.py timeline <book>` SHALL print JSON with the book's versioned files per family and language, board and review style choices, every render receipt per job with status, style, creation time and selection, comments with a stage, a time-ordered event list, the audit result, look-alike books in other languages in the same library, and `signals` with stage, kind, count, evidence and note.
+
+#### Scenario: Seed lessons in the fixture
+
+- **WHEN** `timeline` runs on the fixture book `trail-hike`
+- **THEN** `signals` include `brief_revisions` (intake), `manuscript_revisions` (story), `references_revisions` (references), `style_changed` with `pencil -> owner-gouache` (style), `scene_regenerations` (imagegen), `text_feedback_after_renders` (story) and `split_translation` naming `../trail-hike-ru/project.json` (translation)
+
+#### Scenario: A translation entry is not a split
+
+- **WHEN** the other-language version is listed in the book's `translations` instead of being a separate book
+- **THEN** no `split_translation` signal is reported
+
+### Requirement: Timeline is read-only
+
+`retro.py timeline` SHALL NOT modify the book. `--notes` records the given notes files, `--no-audit` skips running the audit, and `--output` writes the JSON to a new file and fails without writing if that file exists.
+
+#### Scenario: Repeat with the same output
+
+- **WHEN** `timeline` runs twice with the same `--output` inside `retro/`
+- **THEN** the first run writes the file, the second exits non-zero, and no other file in the library changes
+
+### Requirement: Retro summary format
+
+A retro summary `retro/<YYYY-MM-DD>.json` SHALL have `schema_version` 1, `book`, `date`, `status` (`finished`, `abandoned` or `in-progress`), `report`, `findings` and `proposals`. A finding has a unique `id`, `stage`, `title`, `what_happened`, non-empty book-relative `evidence`, `root_cause`, `cost` with non-negative integer counts and `proposals`. A proposal has a unique `id`, a `story-*` `skill`, a `file` in that skill's folder, `change`, `effect` and `findings`.
+
+#### Scenario: Valid summary
+
+- **WHEN** `retro.py check` runs on the worked example
+- **THEN** it prints `retro summary valid` and exits 0
+
+#### Scenario: Invalid summary
+
+- **WHEN** a summary has a finding without evidence and a proposal whose file is outside its skill
+- **THEN** `check` exits 1, prints the number of problems and names both
+
+### Requirement: Aggregation across books
+
+`retro.py aggregate <library>` SHALL read every `<book>/retro/<date>*.json`, list invalid summaries separately, and total findings, rewrites and regenerations by stage and proposals and books by skill.
+
+#### Scenario: Aggregate two books
+
+- **WHEN** two books in a library each have a valid retro summary and one has an invalid one
+- **THEN** `aggregate` lists two retros and one invalid file and sums the counts across both books
+
+### Requirement: Worked example from real lessons
+
+The skill SHALL ship a worked example, report and summary, for a synthetic fixture without personal data that reproduces five lessons: a lullaby instead of a hiking adventure, a pine forest instead of a real trail, a pencil style chosen without asking, images before the text was approved, and two books instead of one book with a language switch.
+
+#### Scenario: Example matches the fixture
+
+- **WHEN** the tests run
+- **THEN** the example summary passes `check`, has one finding each for `intake`, `references`, `style`, `story` and `translation`, every evidence path exists in the fixture book, and every proposal's file exists in the Kit

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "comments": [
+    {"id": "m1", "artifact": "manuscript/v01.md", "scene": null, "text": "This is a lullaby with a song. We wanted a hiking adventure.", "created_at": "2026-11-02T18:00:00+00:00"},
+    {"id": "m2", "artifact": "manuscript/v02.md", "scene": "S01", "text": "Not a pine forest. We mean the real trail, Genesis Aphrodite's Trail in Cyprus.", "created_at": "2026-11-04T12:00:00+00:00"},
+    {"id": "m3", "artifact": "manuscript/v02.md", "scene": null, "text": "I wanted to read the text before any pictures were made.", "created_at": "2026-11-04T12:05:00+00:00"},
+    {"id": "m4", "artifact": "renders/s01/attempts/v01.json", "scene": "S01", "text": "Pencil again? I sent a reference picture.", "created_at": "2026-11-04T12:10:00+00:00"}
+  ]
+}

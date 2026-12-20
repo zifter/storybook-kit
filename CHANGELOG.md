@@ -7,6 +7,23 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-20
+
+### Added
+
+- `story-retro` skill: a retrospective of a finished or abandoned book. It finds
+  process problems by stage (intake, story, references, style, characters, image
+  generation, audit and build, translation), each with evidence paths, root cause and
+  cost, and proposes concrete changes to named skill files without applying them.
+  It writes `library/<id>/retro/<date>.md` and a summary `retro/<date>.json`.
+- `story-retro/scripts/retro.py`: `timeline <book> [--notes FILE] [--no-audit]
+  [--output FILE]` collects versions, style choices, render receipts and selections,
+  comments, the audit and look-alike books in other languages into JSON with per-stage
+  signals (read-only); `check <summary.json>` validates a summary; `aggregate <library>`
+  totals retros by stage and by skill.
+- A worked example and a synthetic test fixture with five lessons from earlier books.
+- README section "Book retrospective".
+
 ## [0.6.0] - 2026-12-17
 
 ### Added
@@ -66,7 +83,8 @@ Last version before release tags; pinned by commit (for example by Libra).
   `schema_version` 1), catalog metadata, translations, and the self-contained and
   `--external-assets` edition builds.
 
-[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.7.0
 [0.6.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.6.0
 [0.5.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.5.0
 [0.4.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.4.0
