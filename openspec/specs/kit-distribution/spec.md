@@ -136,3 +136,12 @@ CI SHALL fail when the story rules table and `story-rules.json` differ in order,
 
 - **WHEN** a pull request changes a rule's severity in the JSON only
 - **THEN** the unit tests fail
+
+### Requirement: Studio image dependency
+
+Studio's pinned dependencies SHALL include Pillow for image previews, locked in `studio.py.lock`, and the CI Studio job SHALL install them from the lock.
+
+#### Scenario: Locked Pillow
+
+- **WHEN** the distribution tests read the Studio header and the lock
+- **THEN** every pinned dependency, Pillow included, is in the lock at the same version

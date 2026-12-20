@@ -134,10 +134,25 @@ class Book:
         return names
 
     def age(self, brief):
+        return self.age_source(brief)["value"]
+
+    def age_source(self, brief):
+        """The age R03 uses and where it came from: the brief's youngest reader, else the
+        lower bound of the catalog age, else none (the youngest band). Disagreements
+        between the brief and the catalog are listed."""
+        catalog = re.match(r"(\d+)", str(self.project.get("age", "")))
+        shelf = int(catalog[1]) if catalog else None
+        conflicts = []
         if brief and brief["reader_age"] is not None:
-            return brief["reader_age"]
-        match = re.match(r"(\d+)", str(self.project.get("age", "")))
-        return int(match[1]) if match else None
+            if shelf is not None and shelf != brief["reader_age"]:
+                conflicts.append(f"the catalog age {self.project.get('age')!r} starts at {shelf}, the brief's "
+                                 f"youngest reader is {brief['reader_age']}; R03 uses the brief")
+            return {"value": brief["reader_age"], "source": "brief Reader (youngest reader)",
+                    "conflicts": conflicts}
+        if shelf is not None:
+            return {"value": shelf, "source": f"catalog age {self.project.get('age')!r} (lower bound)",
+                    "conflicts": ["no reader age in the brief: confirm the youngest reader with the owner"]}
+        return {"value": None, "source": "none: the youngest sentence band is used", "conflicts": []}
 
     def translation(self, language):
         for entry in self.project.get("translations") or []:
@@ -150,9 +165,10 @@ def target_for(brief, language, wpm=None):
     if not brief or not brief["read_aloud_minutes"]:
         return None
     pace = st.wpm_for(language, wpm, brief.get("paces"))
-    words = st.target_words(brief["read_aloud_minutes"], pace)
-    return {"wpm": pace, "minutes": brief["read_aloud_minutes"], "words": words,
-            "limit": st.length_band(words)}
+    kind = brief.get("read_aloud_kind") or "range"
+    words = st.target_words(brief["read_aloud_minutes"], pace, kind)
+    return {"wpm": pace, "minutes": brief["read_aloud_minutes"], "minutes_kind": kind, "words": words,
+            "limit": st.length_band(words, kind=kind)}
 
 
 def length_status(count, target):
@@ -160,12 +176,17 @@ def length_status(count, target):
     low, high = target["words"]
     limit_low, limit_high = target["limit"]
     minutes = target["minutes"]
-    note = (f"{count} words, target {low}-{high} ({minutes[0]:g}-{minutes[1]:g} min at {target['wpm']} wpm)")
+    if target.get("minutes_kind") == "ceiling":
+        note = f"{count} words, target {low}-{high} (up to {minutes[1]:g} min at {target['wpm']} wpm)"
+    else:
+        note = f"{count} words, target {low}-{high} ({minutes[0]:g}-{minutes[1]:g} min at {target['wpm']} wpm)"
     difference = st.length_note(count, target["words"], target["wpm"])
     if difference:
         note += f"; {difference}"
     inside_limit = limit_low <= count <= limit_high
-    if difference:
+    if difference and target.get("minutes_kind") == "ceiling":
+        note += ", within the ceiling" if inside_limit else ", over the owner's ceiling"
+    elif difference:
         note += (f", within the {st.LENGTH_TOLERANCE:.0%} margin ({limit_low}-{limit_high})" if inside_limit
                  else f", beyond the {st.LENGTH_TOLERANCE:.0%} margin ({limit_low}-{limit_high})")
     return ("pass" if inside_limit else "fail"), ("pass" if not difference else "fail"), note
@@ -243,6 +264,12 @@ def auto_rules(data, brief, target, outline, language, register=()):
                 off.append(f"{row['scene']} {words}/{row['words']}")
         results["R23"] = ("fail" if off or outline["problems"] else "pass",
                           "; ".join(off + outline["problems"]) or f"{len(outline['rows'])} scene(s) within budget")
+    if not data.get("segmented", True):
+        # Word and sentence counts are not reliable without spaces between words: these
+        # rules take the reviewer's verdict from a timed reading instead.
+        for key in st.UNSEGMENTED_RULES:
+            results[key] = ("manual", f"{language} is written without spaces between words: give a verdict "
+                                      "from a timed reading aloud (the automatic count is not used)")
     return results
 
 
@@ -320,13 +347,28 @@ def report(book, manuscript=None, review=None, wpm=None):
             review_problems.append(f"overrides.{key}: expected {{\"by\": \"owner\", \"note\": \"what the owner said\"}}")
         else:
             overrides[key] = override
+    profile = brief.get("profile", st.DEFAULT_PROFILE) if brief else st.DEFAULT_PROFILE
+    profiles = st.load_profiles()
+    advisory = set(profiles.get(profile, {}).get("advisory", []))
+    if brief and brief.get("text_mode") == "supplied":
+        advisory |= set(profiles.get("supplied", {}).get("advisory", []))
+        profile = f"{profile}, supplied text"
     rules = []
     for rule in all_rules:
         entry = {key: rule[key] for key in ("id", "key", "title", "check", "severity")}
+        measured = automatic.get(rule["id"], ("unscored", "not measured"))
         if rule["applies"] not in applies:
             entry.update(status="n/a", note=f"applies to {rule['applies']} stories")
+        elif rule["check"] == "auto" and measured[0] == "manual":
+            verdict = verdicts.get(rule["id"])
+            if isinstance(verdict, dict) and isinstance(verdict.get("pass"), bool) \
+                    and str(verdict.get("note", "")).strip():
+                entry.update(status="pass" if verdict["pass"] else "fail",
+                             note=f"timed reading: {verdict['note']}")
+            else:
+                entry.update(status="unscored", note=measured[1])
         elif rule["check"] == "auto":
-            entry["status"], entry["note"] = automatic.get(rule["id"], ("unscored", "not measured"))
+            entry["status"], entry["note"] = measured
             override = overrides.get(rule["id"])
             if override and entry["status"] == "fail":
                 entry.update(status="override", note=f"{entry['note']}; overridden by {override['by']}: "
@@ -340,13 +382,18 @@ def report(book, manuscript=None, review=None, wpm=None):
                 entry.update(status="unscored", note="malformed verdict: see review_problems")
             else:
                 entry.update(status="unscored", note=review_note or "no verdict in the review")
+        if rule["id"] in advisory and entry["status"] != "n/a":
+            entry["advisory"] = True
+            entry["note"] = f"advisory for the {profile} profile: {entry['note']}"
         rules.append(entry)
     applicable = [r for r in rules if r["status"] != "n/a"]
     passed = [r["id"] for r in applicable if r["status"] == "pass"]
     overridden = [r["id"] for r in applicable if r["status"] == "override"]
     failing = ("pass", "override")
-    must_failed = [r["id"] for r in applicable if r["severity"] == "must" and r["status"] not in failing]
-    should_failed = [r["id"] for r in applicable if r["severity"] == "should" and r["status"] not in failing]
+    gates = [r for r in applicable if not r.get("advisory")]
+    must_failed = [r["id"] for r in gates if r["severity"] == "must" and r["status"] not in failing]
+    should_failed = [r["id"] for r in gates if r["severity"] == "should" and r["status"] not in failing]
+    advisory_failed = [r["id"] for r in applicable if r.get("advisory") and r["status"] not in failing]
     data.pop("_scenes")
     data.pop("_structure")
     prerequisites = readiness(book, brief, brief_path, outline, outline_path, data)
@@ -361,6 +408,8 @@ def report(book, manuscript=None, review=None, wpm=None):
         "outline": rel(root, outline_path) if outline_path else None,
         "review": rel(root, review_path) if review_path.is_file() and review_path.is_relative_to(root) else None,
         "applies": sorted(applies),
+        "profile": profile,
+        "age": book.age_source(brief),
         "stats": data,
         "rules": rules,
         "review_problems": review_problems,
@@ -374,6 +423,7 @@ def report(book, manuscript=None, review=None, wpm=None):
             "must_failed": must_failed,
             "should_failed": should_failed,
             "overridden": overridden,
+            "advisory_failed": advisory_failed,
         },
         "ok": not must_failed and not prerequisites,
     }
@@ -405,6 +455,7 @@ def readiness(book, brief, brief_path, outline, outline_path, data):
         problems.append(stale)
     if brief.get("text_mode") == "supplied":
         return problems
+    adapted = brief.get("text_mode") == "adapted"
     if "real-place" in brief["applies"]:
         found = book.setting()
         if found is None:
@@ -413,12 +464,18 @@ def readiness(book, brief, brief_path, outline, outline_path, data):
             checked = st.parse_setting(found.read_text(encoding="utf-8"))
             problems += [f"{rel(book.root, found)}: {p}" for p in checked["problems"]]
     concepts = book.artifact("concepts", "plan", "concepts-")
-    if concepts is None:
+    if adapted:
+        # The owner's text is the concept; an outline is checked when there is one.
+        concepts = True
+    if concepts is True:
+        pass
+    elif concepts is None:
         problems.append("no concepts: the owner chooses a concept in story-plan")
     elif not (st.section(concepts.read_text(encoding="utf-8"), "Choice") or "").strip():
         problems.append(f"{rel(book.root, concepts)} records no ## Choice")
     if outline is None:
-        problems.append("no outline (plan/outline-vNN.md)")
+        if not adapted:
+            problems.append("no outline (plan/outline-vNN.md)")
     else:
         problems += [f"{rel(book.root, outline_path)}: {p}" for p in outline["problems"]]
         stale = book.stale_pointer("outline", "plan", "outline-")
@@ -443,6 +500,11 @@ def report_markdown(data):
         + (f"; owner overrides: {', '.join(data['score']['overridden'])}" if data["score"]["overridden"] else ""),
         f"- Words: {stats['words']}" + (f" (target {target[0]}-{target[1]})" if target else ""),
         f"- Read-aloud: about {stats['minutes']:g} min at {stats['wpm']} words per minute",
+        f"- Reader age for sentence length: {data['age']['value'] if data['age']['value'] is not None else 'none'}"
+        f" ({data['age']['source']})" + "".join(f"; {c}" for c in data["age"]["conflicts"]),
+        f"- Profile: {data['profile']}"
+        + (f"; advisory rules failing: {', '.join(data['score']['advisory_failed'])}"
+           if data["score"]["advisory_failed"] else ""),
         f"- Sentences: {stats['sentences']}, average {stats['average_sentence_words']} words, "
         f"longest {stats['longest_sentence_words']}",
         f"- Result: {'ready to show for approval' if data['ok'] else 'revise before approval'}",
@@ -498,7 +560,7 @@ def translation(book, language, wpm=None):
                             f"beyond the {st.LENGTH_TOLERANCE:.0%} margin")
         elif exact == "fail":
             warnings.append(f"{data['words']} words, target {low}-{high} for {language}: {difference}")
-    ratio = data["minutes"] / source["minutes"] if source["minutes"] else 0
+    ratio = data["minutes_exact"] / source["minutes_exact"] if source["minutes_exact"] else 0
     if not 0.8 <= ratio <= 1.25:
         problems.append(f"read-aloud time {data['minutes']:g} min is {ratio:.2f} of the primary "
                         f"{source['minutes']:g} min (allowed 0.80-1.25)")

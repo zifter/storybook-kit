@@ -132,6 +132,9 @@ class Language:
     manuscript: Path | None
     reading: Path | None
     edition: Path | None = None  # the edition.json of an external-assets build
+    # A separate self-contained preview that is not part of the edition family the
+    # translations read from: shown only as a draft, never as the built edition.
+    draft: Path | None = None
 
     @property
     def query(self) -> str:
@@ -158,14 +161,19 @@ def book_languages(root: Path, slug: str, files: dict[str, Path]) -> list[Langua
     manifest = read_manifest(root, slug)
     folder = (root / slug).resolve()
     primary_tag = manifest.get("language") if isinstance(manifest.get("language"), str) else ""
+    # One edition family: when an external-assets edition exists, every language reads
+    # from it, so switching language never switches to another build.
+    family = edition_html(folder, files.get("edition"))
+    preview = files.get("preview")
     languages = [
         Language(
             tag=primary_tag,
             title=str(manifest.get("title", "")).strip(),
             primary=True,
             manuscript=files.get("manuscript"),
-            reading=files.get("preview") or edition_html(folder, files.get("edition")),
-            edition=None if "preview" in files else files.get("edition"),
+            reading=family or preview,
+            edition=files.get("edition") if family else None,
+            draft=preview if family and preview and preview != family else None,
         )
     ]
     entries = manifest.get("translations", [])
@@ -263,10 +271,14 @@ def language_switch(languages: list[Language], current: Language, url: str, avai
     return '<nav class="language-switch" aria-label="Language">' + "".join(links) + "</nav>"
 
 
-def page(title: str, content: str, skip: str = "studio-main") -> HTMLResponse:
+def page(title: str, content: str, skip: str = "studio-main", library: bool = False) -> HTMLResponse:
+    """A Studio page. Only the library itself marks the Library link as the current page."""
     template = (STATIC / "storybook.html").read_text(encoding="utf-8")
+    current = ' aria-current="page"' if library else ""
     return HTMLResponse(
-        Template(template).substitute(title=escape(title), content=content, skip=skip),
+        Template(template).substitute(
+            title=escape(title), content=content, skip=skip, library_current=current
+        ),
         headers={"Cache-Control": "no-store"},
     )
 
@@ -297,7 +309,12 @@ def book_card(
     slug: str, title: str, files: dict[str, Path], tags: list[str], step: str
 ) -> str:
     location = f"/storybook/{slug}"
-    image = f'<img src="{location}/files/cover" alt="" loading="lazy">' if "cover" in files else ""
+    image = ""
+    if "cover" in files:
+        from .previews import preview_img
+
+        cover = files["cover"].relative_to((library_root() / slug).resolve()).as_posix()
+        image = preview_img(slug, cover, "", 640, "(max-width: 560px) 100vw, 320px")
     status = "Edition available" if has_reading(files) else "No edition yet"
     languages = (
         f'<p class="card-languages">{escape(" · ".join(tag.upper() for tag in tags))}</p>'
@@ -346,7 +363,7 @@ def library():
         )
     if errors:
         content += "<h2>Could not open</h2><ul>" + "".join(errors) + "</ul>"
-    return page("Library", content)
+    return page("Library", content, library=True)
 
 
 def has_reading(files: dict[str, Path]) -> bool:
@@ -371,6 +388,8 @@ ARTBOOK_SECTIONS = {
     "style": ("Style options", "Style options"),
     "character": ("Character studies", "Character studies"),
     "scene": ("Scene studies", "Scene studies"),
+    "place": ("Places", "Places"),
+    "prop": ("Props", "Props"),
 }
 
 
@@ -594,17 +613,37 @@ def edition_banner(slug: str, folder: Path, language: Language) -> str:
         else " · source version unknown"
     )
     fresh = versions.freshness(language.manuscript, material, language.edition)
+    draft = ""
+    if language.draft is not None:
+        draft_name = language.draft.relative_to(folder).as_posix()
+        draft = (
+            '<p class="version-draft" role="note">A separate preview, '
+            f"<code>{escape(draft_name)}</code> (file date {file_date(language.draft)}), is not part of "
+            "this edition. "
+            f'<a href="/storybook/{slug}/view/preview?draft=1">Open it as a draft</a>.</p>'
+        )
     return (
         '<div class="version-banner" data-kind="built">'
         f'<p><strong>Built edition</strong> · {escape(language_label(language))} · '
         f"<code>{escape(relative)}</code> · file date {file_date(material)}{built_from}</p>"
         + drift_note(slug, language, fresh)
+        + draft
         + "</div>"
     )
 
 
+def draft_banner(slug: str, folder: Path, draft: Path) -> str:
+    relative = draft.relative_to(folder).as_posix()
+    return (
+        '<div class="version-banner" data-kind="draft">'
+        f"<p><strong>Draft preview</strong> · <code>{escape(relative)}</code> · file date {file_date(draft)}"
+        " · not the built edition the languages share.</p>"
+        f'<p><a href="/storybook/{slug}/view/preview">Back to the built edition</a></p></div>'
+    )
+
+
 @router.get("/storybook/{slug}/view/{key}", response_class=HTMLResponse)
-def edition_view(slug: str, key: str, lang: str | None = None):
+def edition_view(slug: str, key: str, lang: str | None = None, draft: bool = False):
     root = library_root()
     title, files = read_project(root, slug)
     folder = (root / slug).resolve()
@@ -627,6 +666,21 @@ def edition_view(slug: str, key: str, lang: str | None = None):
         raise HTTPException(404, "Material not found")
     languages = book_languages(root, slug, files)
     language = pick_language(languages, lang)
+    if draft:
+        if language.draft is None:
+            raise HTTPException(404, "This book has no separate draft preview")
+        material = language.draft
+        text = read_edition(material, lambda target, image: local_link(folder, material, slug, target, image, {}))
+        return book_page(
+            slug,
+            title,
+            files,
+            key,
+            f"Draft preview · {title}",
+            draft_banner(slug, folder, material)
+            + f'<article class="edition-reading">{text}</article>',
+            artifact=material.relative_to(folder).as_posix(),
+        )
     url = f"/storybook/{slug}/view/preview"
     switch = language_switch(languages, language, url, lambda item: item.reading is not None)
     material = language.reading
@@ -757,13 +811,15 @@ def selected_scenes(folder: Path, files: dict[str, Path]) -> list[tuple[str, str
 
 def render_gallery(folder: Path, sheet: Path, slug: str, files: dict[str, Path]) -> str:
     """The selected scenes in reading order, then the contact sheet file itself."""
+    from .previews import preview_img
+
     selected = selected_scenes(folder, files)
     parts = []
     if selected:
         figures = "".join(
             f'<figure data-scene="{scene}"><a href="/storybook/{slug}/scenes/{scene}">'
-            f'<img src="/storybook/{slug}/materials/{quote(image)}" alt="{scene}, selected" '
-            f'loading="lazy" decoding="async"></a><figcaption>{scene} '
+            + preview_img(slug, image, f"{scene}, selected", 640, "(max-width: 560px) 100vw, 320px")
+            + f"</a><figcaption>{scene} "
             f'<a class="scene-variants-link" href="/storybook/{slug}/scenes/{scene}">Variants</a>'
             "</figcaption></figure>"
             for scene, image in selected
@@ -1187,7 +1243,33 @@ def workspace_paragraph(slug: str, key: str, line: int, revision: str, lang: str
         "path": path.relative_to(folder).as_posix(),
         "next_version": next_version(path).relative_to(folder).as_posix(),
         "approval": text_approval(folder, key, lang),
+        "renew": renewals(folder, key, lang),
     }
+
+
+def renewals(folder: Path, key: str, lang: str | None) -> list[str]:
+    """What a saved edit of this text makes out of date, for the note beside the editor."""
+    try:
+        manifest = json.loads((folder / "project.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return []
+    artifacts = manifest.get("artifacts") if isinstance(manifest.get("artifacts"), dict) else {}
+    translations = [t for t in manifest.get("translations") or [] if isinstance(t, dict)]
+    found = []
+    if key == "brief":
+        found.append("the brief's confirmation with the owner (Status: confirmed and the date)")
+        found.append("the manuscript's self-check, which records the brief it used (story_check.py report --write)")
+    elif key == "manuscript":
+        found.append("the self-check of the new version (story_check.py report --write)")
+        found.append("the owner's approval of the new words (approval.py record)")
+        if not lang and translations:
+            languages = ", ".join(str(t.get("language")) for t in translations)
+            found.append(f"the translation checks and approvals ({languages}): their primary text changed")
+        if not lang and "characters" in artifacts:
+            found.append("the character and world register anchors (story-write, after approval)")
+        if "edition" in artifacts or "preview" in artifacts:
+            found.append("the built edition (build_edition.py --release) once approved")
+    return found
 
 
 def text_approval(folder: Path, key: str, lang: str | None) -> str | None:
@@ -1226,7 +1308,7 @@ def workspace_save_paragraph(
             raise HTTPException(422, "The field must contain exactly one paragraph.")
         revised = TextEdit(expected_revision=payload.expected_revision, text=updated)
         save_text(folder, path, manifest_pointer(key, lang), revised)
-    return {"url": text_url(slug, key, lang)}
+    return {"url": text_url(slug, key, lang), "renew": renewals(folder, key, lang)}
 
 
 @router.put("/storybook/{slug}/workspace/title")
@@ -1249,4 +1331,6 @@ def workspace_save_title(slug: str, payload: TitleEdit):
         project = json.loads(path.read_text(encoding="utf-8"))
         project["title"] = new_title
         write_json(path, project)
-    return {"title": new_title}
+    # The catalog title is project.json's; a built edition takes its title from the
+    # manuscript's first "# " heading, which this does not change.
+    return {"title": new_title, "reader_title_from": "the manuscript's first # heading"}

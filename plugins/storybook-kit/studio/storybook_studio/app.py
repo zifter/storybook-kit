@@ -13,6 +13,7 @@ from .history import router as history_router
 from .library import STATIC, page
 from .library import router as library_router
 from .overview import router as overview_router
+from .previews import router as previews_router
 from .variants import router as variants_router
 
 STATIC_TYPES = {".css": "text/css", ".js": "application/javascript"}
@@ -24,6 +25,7 @@ app.include_router(variants_router)
 app.include_router(artbook_router)
 app.include_router(characters_router)
 app.include_router(history_router)
+app.include_router(previews_router)
 
 
 def wants_page(request: Request) -> bool:

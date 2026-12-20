@@ -175,7 +175,16 @@ Besides the characters, a [world register](plugins/storybook-kit/skills/story-wo
 
 Storybook Kit uses the image generator available in the host session. Codex uses its built-in tool. Claude Code and other agents without one can drive the Codex CLI, the OpenAI Images API or any local command through [generate.py](plugins/storybook-kit/skills/story-imagegen/SKILL.md). Without any generator, it still produces story drafts, scene specs, and prompts ready for rendering.
 
+Before the first scene, the art book's own images (style options, turnaround sheets,
+the line-up, place and prop cards, the cover) are planned with `study_job.py`; its
+`--next` lists the first missing study, which is where a text-only run stops. Each
+composition is frozen in its own attempt folder, a dry run shows the backend's
+effective model, size and quality, and a result made by another backend is reported as
+`other_backend` instead of being reused or paid for again. Images from a host's own
+tool are recorded with `record_attempt.py --begin`, then `--receipt vNN --image`.
+
 ```sh
+python3 plugins/storybook-kit/skills/story-render/scripts/study_job.py library/<book-id> --next
 python3 plugins/storybook-kit/skills/story-render/scripts/compose_prompt.py library/<book-id>
 python3 plugins/storybook-kit/skills/story-imagegen/scripts/generate.py library/<book-id> \
   --backend codex-cli --limit 12 --jobs 4
@@ -210,15 +219,28 @@ the editions, in every language of the book. What it shows:
   with its place in the cast approval and earlier review notes.
 - **Built edition**: in Studio, or *Open separately* as a standalone page whose separate
   image files load through Studio; the contact sheet shows the selected scenes in
-  reading order and a single-image sheet as a whole.
+  reading order and a single-image sheet as a whole. With an external-assets edition,
+  every language reads that one build; a separate preview is shown only as a *Draft
+  preview*.
+- **Sized previews**: thumbnails and comparison images are resized copies cached
+  outside the book (each links to its original), so a page of attempts does not load
+  every full-size image.
+- **Art book and cast** read the board and the register with the same schema as the
+  audit and the prompt composer, including place and prop cards.
+- Every page has a language, one main landmark and a heading, labelled controls and
+  links, and text alternatives for images; the test suite checks this on every page of
+  the fixture library.
 
 It reads the book folders in place and writes back only in the Kit's own formats:
 
 - **Comments** on the book, a text passage, a scene or a render variant go to
   `studio/comments.json`. Unsent comment text is kept in the browser until it is saved.
-- **Edit text** saves a paragraph change as a new version next to the file
-  (`manuscript/v03.md`, `manuscript/v03.ru.md`) and moves the pointer in `project.json`;
-  the editor names the new file and says when the change leaves the text unapproved.
+- **Edit text** saves a paragraph or a list field of the brief (`- **Tone:** ...`) as a
+  new version next to the file (`manuscript/v03.md`, `manuscript/v03.ru.md`) and moves the
+  pointer in `project.json`; the editor names the new file and lists what the change
+  makes out of date (the brief's confirmation, the self-check, the owner's approval,
+  translations, the built edition). The title editor changes the catalog title; the
+  reader edition takes its title from the manuscript's first heading.
 - **Art book**: the selected style and card comments go to `artbook/reviews/<version>.json`.
 - **Render variants**: *Select S01 v02 for the next build* points the scene in the
   render inventory at that receipt's image, so the next `build_edition.py` uses it;
@@ -227,8 +249,8 @@ It reads the book folders in place and writes back only in the Kit's own formats
   the reading view and the versions page; the language and the scene in view carry over
   between views.
 
-Studio needs [uv](https://docs.astral.sh/uv/) and Python 3.11+; its dependencies are
-pinned in `plugins/storybook-kit/studio/studio.py` (with `studio.py.lock`) and installed
+Studio needs [uv](https://docs.astral.sh/uv/) and Python 3.11+; its dependencies
+(FastAPI, uvicorn, markdown-it-py and Pillow for the previews) are pinned in `plugins/storybook-kit/studio/studio.py` (with `studio.py.lock`) and installed
 by uv on the first run. It listens on `127.0.0.1` only and has no authentication.
 
 From a checkout of this repository, for a library in the current directory:
@@ -325,6 +347,17 @@ A book read in several languages keeps one folder: the
 list adds a title, summary and manuscript per language that share the same
 scenes and illustrations, and the audit checks every language.
 
+Before any deliverable, follow the one
+[release procedure](plugins/storybook-kit/skills/story-workflow/references/release.md):
+`audit_project.py --release` requires the approvals and the catalog, the primary
+language, scenes aligned in every language, a readable illustration for every scene
+whose selection matches its receipt, current editions and a folder named by the
+project ID; `build_edition.py --release` refuses to write while it fails.
+
+```sh
+python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py library/<book-id> --release --quiet
+```
+
 For scene-based manuscripts, create a new offline edition from the manifest's
 active manuscript and selected images:
 
@@ -360,20 +393,20 @@ breaking change.
 
 Pin the Kit by tag or by commit:
 
-- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.10.0`.
-- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.10.0` (it records
-  `"ref": "v0.10.0"` in the marketplace source; see the ya-place example below). To move
+- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.11.0`.
+- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.11.0` (it records
+  `"ref": "v0.11.0"` in the marketplace source; see the ya-place example below). To move
   to a new release, change the ref and run `claude plugin marketplace update storybook-kit`.
 - Code that runs the scripts: keep a lock file with the repository, tag and commit and
   check out that commit, as Libra does with `publish/kit.lock.json`:
 
   ```sh
   git clone --quiet https://github.com/zifter/storybook-kit "$KIT_DIR"
-  git -C "$KIT_DIR" checkout --quiet v0.10.0   # or the commit from the lock file
+  git -C "$KIT_DIR" checkout --quiet v0.11.0   # or the commit from the lock file
   python3 "$KIT_DIR/plugins/storybook-kit/skills/story-review/scripts/audit_project.py" library/<book-id>
   ```
 
-  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.10.0`.
+  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.11.0`.
 
 The scripts are command-line tools, not an importable Python package: call them as
 processes and read their JSON output and the files they write.
@@ -407,7 +440,7 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 1. **Plugin for the project's agents, pinned.** From the repository root:
 
    ```sh
-   claude plugin marketplace add zifter/storybook-kit#v0.10.0 --scope project
+   claude plugin marketplace add zifter/storybook-kit#v0.11.0 --scope project
    claude plugin install storybook-kit@storybook-kit --scope project
    ```
 
@@ -418,14 +451,14 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
    {
      "extraKnownMarketplaces": {
        "storybook-kit": {
-         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.10.0" }
+         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.11.0" }
        }
      },
      "enabledPlugins": { "storybook-kit@storybook-kit": true }
    }
    ```
 
-   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.10.0`
+   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.11.0`
    and `codex plugin add storybook-kit@storybook-kit`.
 2. **Where books live.** Working books in `content/library/<book-id>/` (Kit book
    format, committed; images are stored once by content hash). The deployable
@@ -444,7 +477,7 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 5. **Pinned scripts for the import.** Add `scripts/storybook-kit.lock.json`:
 
    ```json
-   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.10.0", "commit": "<commit of v0.10.0>" }
+   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.11.0", "commit": "<commit of v0.11.0>" }
    ```
 
    and `scripts/import-book.mjs <book-id>` (with `"book:import": "node scripts/import-book.mjs"`

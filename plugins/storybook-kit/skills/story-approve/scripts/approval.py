@@ -129,6 +129,7 @@ def record_cast(root, project, by, date, note):
     if note:
         approval["note"] = note
     project[CAST] = approval
+    add_event(project, "cast", approval)
     write_project(root, project)
     main = main_characters(root, project) or [i for i in characters if not i.endswith(EXPRESSIONS)]
     warnings = [f"{character}: no expression sheet (a character card '{character}{EXPRESSIONS}')"
@@ -363,6 +364,24 @@ def renders_before(root, approved_on):
     return count
 
 
+HISTORY = "approval_history"
+
+
+def add_event(project, kind, approval, language=None):
+    """Append an approval event with the exact time it was recorded. The approval fields
+    keep only the latest decision; the history keeps every one, for the retrospective."""
+    import datetime
+
+    event = {"kind": kind, "recorded_at": datetime.datetime.now(datetime.timezone.utc).isoformat(timespec="seconds")}
+    if language:
+        event["language"] = language
+    for key in ("manuscript", "text_sha256", "board", "approved_by", "approved_on"):
+        if key in approval:
+            event[key] = approval[key]
+    history = project.get(HISTORY)
+    project[HISTORY] = (history if isinstance(history, list) else []) + [event]
+
+
 def write_project(root, project):
     text = json.dumps(project, indent=2, ensure_ascii=False) + "\n"
     handle, temporary = tempfile.mkstemp(dir=root, prefix=".project.", suffix=".json")
@@ -417,6 +436,7 @@ def record(root, project, language, by, date, note, expect=None):
     if note:
         approval["note"] = note
     holder[FIELD] = approval
+    add_event(project, "manuscript", approval, language or project.get("language"))
     write_project(root, project)
     return {"language": language or project.get("language"), FIELD: approval, "warnings": warnings}
 

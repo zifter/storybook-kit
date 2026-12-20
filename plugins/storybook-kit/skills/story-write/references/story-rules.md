@@ -44,6 +44,28 @@ for the `judged` rules from `checks/manuscript-vNN.review.json`.
 | R25 | `length-target` | auto | should | always | Word count within the target range for the language |
 | R26 | `boundaries` | judged | must | always | Every item of the brief's Avoid list is respected in the text and the image descriptions, including things a picture might add |
 
+## Profiles
+
+Not every book is a child-led quest. The brief's optional `Profile` names the kind of
+book, and the rules listed for it become **advice**: they are still measured or
+judged and shown in the report, but a failure does not block approval. Every other
+rule stays a gate, and safety (R12), originality (R15), sources (R16-R18), scene
+headings (R19), names (R21), facts (R22), the cast (R24) and the Avoid list (R26)
+are gates in every profile. Ask the owner which constraint may move before pitching;
+when the brief and a gate conflict, stop and ask instead of writing around it.
+
+| Profile | Advisory rules | Use for |
+| --- | --- | --- |
+| `narrative` | none | A child hero with a goal, an obstacle and choices (the default) |
+| `lyrical` | R05, R06, R07, R08, R10 | A lullaby, poem or song: mood, rhythm and images instead of a plot |
+| `explanatory` | R05, R06, R07, R08, R10, R11 | Nonfiction that explains how something works or why |
+| `memoir` | R05, R06, R07, R08, R10 | A true family memory told to a child |
+| `supplied` | R01-R11, R13, R14, R20, R23, R25 | The owner's own text, kept word for word (`Text: supplied` sets it) |
+
+Languages written without spaces between words (`zh`, `ja`, `ko`, `th` and others)
+cannot be counted reliably: R02, R03, R11 and R25 are then scored from the review
+file's verdict on a timed reading aloud instead of the automatic count.
+
 ## How each rule is measured
 
 **R01 Brief match.** Read the confirmed brief next to the draft. The plot type is
@@ -112,7 +134,7 @@ the child can join in on; end a spread on a question or a turn so the page turn
 pays off. Include dialogue (R10) and a short refrain the child can say along (R11),
 unless the brief rules them out; then explain the exception in the verdicts. A
 refrain is a phrase of four or more words repeated three times in two scenes or
-more, or a short call or sound (a sentence of one to three words, such as a
+more (also in a one-scene book, which therefore needs a call), or a short call or sound (a sentence of one to three words, such as a
 creature's "Glim-glim!") repeated in three scenes or more.
 
 **R12-R14 Safety.** Fear stays at the level of the age: a surprise, a short

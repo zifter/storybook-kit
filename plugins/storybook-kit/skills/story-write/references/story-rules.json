@@ -1,5 +1,12 @@
 {
   "schema_version": 1,
+  "profiles": {
+    "narrative": {"title": "A child-led story with a goal, an obstacle and choices (the default)", "advisory": []},
+    "lyrical": {"title": "A lullaby, poem or song: mood, rhythm and images instead of a plot", "advisory": ["R05", "R06", "R07", "R08", "R10"]},
+    "explanatory": {"title": "Nonfiction that explains how something works or why", "advisory": ["R05", "R06", "R07", "R08", "R10", "R11"]},
+    "memoir": {"title": "A true family memory told to a child", "advisory": ["R05", "R06", "R07", "R08", "R10"]},
+    "supplied": {"title": "The owner's own text, kept word for word (brief Text: supplied)", "advisory": ["R01", "R02", "R03", "R04", "R05", "R06", "R07", "R08", "R09", "R10", "R11", "R13", "R14", "R20", "R23", "R25"]}
+  },
   "rules": [
     {"id": "R01", "key": "brief-match", "title": "Matches the confirmed brief: plot type, genre, setting, tone, reader and occasion", "check": "judged", "severity": "must", "applies": "always"},
     {"id": "R02", "key": "length", "title": "Word count no more than 20% outside the target range for the language (R25 checks the range itself)", "check": "auto", "severity": "must", "applies": "always"},

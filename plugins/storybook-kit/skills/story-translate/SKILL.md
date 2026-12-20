@@ -5,6 +5,14 @@ description: Translate an approved story into the other languages of the same bo
 
 # Translate the story
 
+## At a glance
+
+- **Needs:** an approved primary text and the brief's name forms.
+- **Stop when:**
+  - the primary is not approved, or changed since the translation's source.
+  - `story_check.py translation` exits 1.
+- **Leaves:** `manuscript/vNN.<lang>.md`, its check and its approval in `translations`.
+
 A book read in several languages is **one book** with
 [translations](../story-workflow/references/project.md#translations), never a
 second book folder (a real lesson: two books were made instead of one multilingual
@@ -17,7 +25,9 @@ interpreter to use.
 
 ## 1. Prepare
 
-- The languages come from the brief. Check that the primary manuscript is approved:
+- The languages come from the brief. The book's top-level `language` is the primary
+  language, the first one in the brief's Languages; the audit fails a translated book
+  without it. Check that the primary manuscript is approved:
   `python3 <skill-dir>/../story-approve/scripts/approval.py check library/<book-id> --primary`.
 - Every name in the story has a form in the brief's Names field for this language
   (`Lev (ru: Лёва)`). Ask the owner when a name has several possible forms

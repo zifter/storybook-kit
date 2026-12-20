@@ -5,6 +5,14 @@ description: Open Storybook Studio, the local web app for viewing and reviewing 
 
 # Storybook Studio
 
+## At a glance
+
+- **Needs:** a library folder with books.
+- **Stop when:**
+  - Studio cannot start (no `uv`, a port in use): say what is missing.
+  - a change made in Studio needs a renewed check or approval: run it in the owning stage.
+- **Leaves:** the owner's comments, selections and edits, written back in the Kit's formats.
+
 Studio is the Kit's visualisation and debugging tool. It reads a library folder (one
 subfolder per book with a `project.json`) in place and shows each book's manuscript,
 plan, references, art-book board, characters, render variants and editions. What the
@@ -14,7 +22,8 @@ stage picks it up:
 | Action in Studio | Written to |
 | --- | --- |
 | Comment on a book, a text passage, a scene or a render variant | `studio/comments.json` |
-| Edit a paragraph of the brief, manuscript, references or guidelines | a new version next to the file (`v02.md`, `v02.ru.md`) and its pointer in `project.json` |
+| Edit a paragraph or a list field (`- **Tone:** ...`) of the brief, manuscript, references or guidelines | a new version next to the file (`v02.md`, `v02.ru.md`) and its pointer in `project.json`; the editor lists what the change makes out of date (the brief's confirmation, the self-check, the owner's approval, translations, the built edition) |
+| Edit the catalog title | `title` in `project.json` only; the reader edition takes its title from the manuscript's first `#` heading |
 | Select a style or comment on an art-book card | `artbook/reviews/<board-version>.json` |
 | Select a render variant of a scene | the scene's `selected` in the render inventory |
 
@@ -33,6 +42,16 @@ What Studio shows, for the owner and for you:
 - `/storybook/<book-id>/scenes/<S01>`: the spec, every attempt and two images side by
   side; `/scenes/<S01>/attempts/<v02>` is one receipt with its inputs and checks.
 - `/storybook/<book-id>/characters`: the cast, with the line-up first.
+- `/storybook/<book-id>/view/preview?lang=<tag>`: the built edition. With an
+  external-assets edition (`artifacts.edition`) every language reads that one build;
+  a separate `artifacts.preview` is shown only as a *Draft preview* (`?draft=1`).
+- Thumbnails are sized previews made with Pillow and cached outside the book
+  (`STORYBOOK_STUDIO_CACHE`, else the user's cache folder); every preview links to its
+  original.
+
+Studio reads the art-book board and the character register with the same schema as the
+audit and the prompt composer (place and prop cards included): a file one of them
+rejects, all of them reject, with the same reason.
 
 See [Review and editing in Storybook Studio](../story-workflow/references/project.md#review-and-editing-in-storybook-studio)
 for the exact formats.
@@ -64,7 +83,10 @@ Studio changes only the files in the table above. Read them before the next stag
 - Comments: apply them by `artifact` and `scene`; a comment whose `artifact` is a
   receipt (`renders/<job>/attempts/vNN.json`) is feedback on that render variant.
 - A new manuscript version: recheck scene anchors before rendering.
-- A new variant selection: rebuild the edition with `build_edition.py` when the user
-  asks for it; existing editions are not changed.
+- A new variant selection: rebuild the edition with the
+  [release procedure](../story-workflow/references/release.md) when the user asks for
+  it; existing editions are not changed.
+- An edited brief: confirm the new version with the owner. An edited manuscript: run
+  the self-check and ask for the owner's approval again, then the translations.
 
 Stop the background process when the user is done.

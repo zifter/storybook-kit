@@ -60,7 +60,10 @@ WORD = re.compile(r"[^\W\d_]{4,}")
 # Families of versioned working files: manifest key -> default location.
 FAMILIES = {
     "brief": ("intake", "brief/v01.md"),
+    "concepts": ("story", "plan/concepts-v01.md"),
+    "outline": ("story", "plan/outline-v01.md"),
     "manuscript": ("story", "manuscript/v01.md"),
+    "setting": ("references", "references/setting-v01.md"),
     "references": ("references", "references/v01.md"),
     "artbook": ("style", "artbook/v01.md"),
     "artbook_board": ("style", "artbook/board-v01.json"),
@@ -153,6 +156,11 @@ def collect_versions(root, project):
         found = versions_like(root, pointer)
         if not found and pointer != default:
             found = versions_like(root, default)
+        if not found and isinstance(artifacts.get(key), str):
+            # An unversioned current file (references/index.md) is still a stage artifact.
+            current = inside(root, artifacts[key])
+            if current is not None and current.is_file():
+                found = {"": [rel(root, current)]}
         if found:
             versions[key] = found
     specs = {}
@@ -180,6 +188,11 @@ def collect_styles(root):
                 "version": data.get("version"),
                 "selected_style": data.get("selected_style"),
                 "styles": sorted(i for i, k in kinds.items() if k == "style" and i),
+                "style_revisions": sorted(
+                    f"{item.get('id')}@{item.get('revision')}"
+                    for item in data.get("items", [])
+                    if isinstance(item, dict) and item.get("kind") == "style" and item.get("revision")
+                ),
                 "kinds": kinds,
             }
         )
@@ -252,6 +265,8 @@ def collect_renders(root, project):
                     "status": receipt.get("status", "unknown"),
                     "style": style_key(receipt.get("style_used")),
                     "created_at": receipt.get("created_at"),
+                    "requested_at": receipt.get("requested_at"),
+                    "approved_text_sha256": receipt.get("approved_text_sha256"),
                     "error": receipt.get("error"),
                 }
             )
@@ -303,6 +318,36 @@ def scene_ids(root, project):
     return re.findall(r"(?m)^##\s+([A-Za-z0-9-]+)\s*\|", text)
 
 
+def cast_ids(root, project):
+    pointer = (project.get("artifacts") or {}).get("characters") or "characters/index.json"
+    path = inside(root, pointer) if isinstance(pointer, str) else None
+    data = read_json(path) if path and path.is_file() else None
+    return {c.get("id") for c in (data or {}).get("characters", []) if isinstance(c, dict) and c.get("id")}
+
+
+def shape(root, project):
+    """Scene IDs in order with the number of paragraphs in each: a translation keeps it."""
+    pointer = (project.get("artifacts") or {}).get("manuscript")
+    path = inside(root, pointer) if pointer else None
+    if path is None or not path.is_file():
+        return None
+    found, current = [], None
+    for block in re.split(r"\n\s*\n", path.read_text(encoding="utf-8")):
+        heading = re.match(r"##\s+([A-Za-z0-9-]+)\s*\|", block.strip())
+        if heading:
+            current = [heading[1], 0]
+            found.append(current)
+        elif current is not None and block.strip() and not block.lstrip().startswith("#"):
+            current[1] += 1
+    return [tuple(item) for item in found] or None
+
+
+def image_names(root):
+    """Content-addressed images (assets/images/<sha256>.*) of a book."""
+    folder = root / "assets/images"
+    return {path.stem for path in folder.glob("*") if len(path.stem) == 64} if folder.is_dir() else set()
+
+
 def collect_siblings(root, project):
     """Other books in the same library that look like this book in another language."""
     library = root.parent
@@ -318,11 +363,19 @@ def collect_siblings(root, project):
             continue
         theirs = set(scene_ids(other.parent, data))
         shared = mine & theirs
+        # Scene IDs S01-S06 are shared by many unrelated books: also require the same
+        # cast (character IDs) or the same images before calling it a split translation.
+        identity = (
+            (cast_ids(root, project) & cast_ids(other.parent, data))
+            or (image_names(root) & image_names(other.parent))
+            or (shape(root, project) and shape(root, project) == shape(other.parent, data))
+        )
         if (
             data.get("language")
             and data.get("language") != language
             and data.get("language") not in listed
             and mine
+            and identity
             and len(shared) * 2 >= max(len(mine), len(theirs))
         ):
             siblings.append(
@@ -404,7 +457,19 @@ def signal(stage, kind, count, evidence, note):
     return {"stage": stage, "kind": kind, "count": count, "evidence": evidence, "note": note}
 
 
-def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, approval=None, related=()):
+def first_approval(history, approval):
+    """The time of the first recorded primary approval (approval_history), else None.
+    Without a history only the date of the latest approval is known."""
+    times = [
+        event.get("recorded_at") for event in history or []
+        if isinstance(event, dict) and event.get("kind") == "manuscript"
+        and isinstance(event.get("recorded_at"), str)
+    ]
+    return min(times) if times else None
+
+
+def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, approval=None, related=(),
+                    history=None):
     signals = []
     for key, (stage, _) in FAMILIES.items():
         if key == "artbook_board":
@@ -467,10 +532,23 @@ def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, 
                        f"text or brief comments made after the first render ({starts[0]})")
             )
     approved_on = approval.get("approved_on") if isinstance(approval, dict) else None
-    early = [
-        r["path"] for j in jobs for r in j["receipts"]
-        if not isinstance(approved_on, str) or (r["created_at"] and r["created_at"][:10] < approved_on)
-    ]
+    approved_at = first_approval(history, approval)
+    submitted = [r for j in jobs for r in j["receipts"] if r["status"] != "planned"]
+    undated = [r["path"] for r in submitted if not (r.get("requested_at") or r["created_at"])]
+    early = []
+    for r in submitted:
+        when = r.get("requested_at") or r["created_at"]
+        if not when or r.get("approved_text_sha256"):
+            continue  # undated: reported apart; a receipt naming an approval came after one
+        if approved_at is None and not isinstance(approved_on, str):
+            early.append(r["path"])
+        elif approved_at is not None and when < approved_at:
+            early.append(r["path"])
+        elif approved_at is None and when[:10] < approved_on:
+            early.append(r["path"])
+    if undated:
+        signals.append(signal("imagegen", "undated_receipts", len(undated), undated,
+                              "receipts without a time: they cannot be placed before or after the approval"))
     if early:
         signals.append(
             signal("story", "renders_before_approval", len(early), early,
@@ -550,8 +628,11 @@ def timeline(root, notes, audit):
         "audit": audit_report,
         "siblings": siblings,
         "related_books": related,
+        "approval_history": [e for e in project.get("approval_history") or [] if isinstance(e, dict)],
         "signals": collect_signals(versions, boards, reviews, comments, jobs, audit_report, siblings,
-                                   project.get("manuscript_approval"), related),
+                                   project.get("manuscript_approval"), related,
+                                   [e for e in project.get("approval_history") or [] if isinstance(e, dict)
+                                    and e.get("language") in (None, project.get("language"))]),
     }
 
 

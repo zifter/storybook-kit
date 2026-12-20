@@ -27,6 +27,7 @@ from .library import (
     read_project,
 )
 from .markdown import render_markdown
+from .previews import preview_img
 from .workspace import lock_workspace, write_json
 
 router = APIRouter(prefix="/storybook/{slug}")
@@ -339,8 +340,10 @@ def figure(slug: str, image: str | None, alt: str) -> str:
         return '<div class="variant-empty">No image</div>'
     url = material(slug, image) + "?raw=1"
     return (
-        f'<a class="variant-preview" href="{url}" target="_blank" rel="noopener">'
-        f'<img src="{url}" alt="{escape(alt, quote=True)}" loading="lazy" decoding="async"></a>'
+        f'<a class="variant-preview" href="{url}" target="_blank" rel="noopener" '
+        f'aria-label="{escape("Open the original image: " + alt, quote=True)}">'
+        + preview_img(slug, image, alt, 1280, "(max-width: 760px) 100vw, 50vw")
+        + "</a>"
     )
 
 
@@ -382,7 +385,7 @@ def scenes_page(slug: str):
             '<article class="card scene-card">'
             f'<a class="scene-card-link" href="/storybook/{slug}/scenes/{scene}">'
             + (
-                f'<img src="{material(slug, entry["selected_image"])}?raw=1" alt="" loading="lazy">'
+                preview_img(slug, entry["selected_image"], "", 640, "(max-width: 560px) 100vw, 320px")
                 if entry["selected_image"]
                 else '<div class="variant-empty">No selection</div>'
             )
@@ -571,8 +574,7 @@ def scene_page(slug: str, scene: str, a: str | None = None, b: str | None = None
             " A" if side_a is entry else (" B" if side_b is entry else "")
         )
         thumb = (
-            f'<img src="{material(slug, entry["image"])}?raw=1" alt="" loading="lazy" '
-            'decoding="async">'
+            preview_img(slug, entry["image"], "", 320, "160px")
             if entry["image"]
             else '<span class="variant-empty">No image</span>'
         )
@@ -581,7 +583,7 @@ def scene_page(slug: str, scene: str, a: str | None = None, b: str | None = None
         strip.append(
             f'<li class="attempt-thumb{" is-selected" if entry["selected"] else ""}'
             f'{" is-compared" if role else ""}">'
-            f'<a href="#attempt-{version}">{thumb}</a>'
+            f'<a href="#attempt-{version}" aria-label="{scene} {version}: details">{thumb}</a>'
             f'<span>{version} · {escape(entry["status"])}'
             + (" · selected" if entry["selected"] else "")
             + (f" ·{role}" if role else "")

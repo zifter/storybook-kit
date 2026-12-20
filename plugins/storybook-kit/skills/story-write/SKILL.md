@@ -5,6 +5,14 @@ description: Write an illustrated story manuscript or anchor illustration scenes
 
 # Write the story
 
+## At a glance
+
+- **Needs:** a confirmed brief, the chosen concept and the outline (or the owner's text).
+- **Stop when:**
+  - `story_check.py report` exits 1: a `must` rule fails or a prerequisite is missing.
+  - a word needs to change after approval: that is a new version and a new approval.
+- **Leaves:** `manuscript/vNN.md`, `checks/manuscript-vNN.json`; after approval, the registers and scene specs.
+
 Work in the [project format](../story-workflow/references/project.md). Take the reader, language, format, length and cast from the confirmed brief; never infer a missing one, ask. A new story needs a confirmed [brief](../story-brief/SKILL.md), the [setting research](../story-research/SKILL.md) for a real place and a chosen concept and beat sheet from [planning](../story-plan/SKILL.md); if one is missing, do that stage first.
 
 `<skill-dir>` is the folder that holds this SKILL.md. Its scripts need Python 3.11 or
@@ -44,7 +52,29 @@ In the same pass, build the [world register](../story-workflow/references/world.
 
 Choose moments where the picture adds something the reader can see. For each scene, record the exact anchor and separate placement, a single visible action, what is already known, and any detail reserved for a later reveal. Check the physical continuity of the action and the page turn. Several scenes can share a paragraph.
 
-Write each `scenes/<S>/spec-vNN.md` with three sections the prompt composer reads: `## Render brief` (the framing and the single visible action, in the generator's language), `## Must show` and `## Must not show` (observable bullets, for example `only the wolf's two yellow eyes are visible in the bushes, not the wolf`).
+Write each `scenes/<S>/spec-vNN.md` with the sections the prompt composer reads: `## Anchor` (the exact words of the scene the picture shows, copied from the approved text; the composer stops when they are not there), `## Render brief` (the framing and the single visible action, in the generator's language), `## Must show` and `## Must not show` (observable criteria, for example `only the wolf's two yellow eyes are visible in the bushes, not the wolf`). Notes for people go under `## Notes`, `## Placement`, `## Reveal`, `## Known` or `## Text area`; any other section is named as not read.
+
+```markdown
+# S03 spec v01
+
+## Anchor
+
+> The wolf blew the hut away.
+
+## Render brief
+
+Low angle across the meadow: the wolf, cheeks puffed, and straw flying off the hut.
+
+## Must show
+
+- Emotion: Wolf — gleeful; cheeks puffed, eyes squeezed shut
+- straw in the air, the hut's frame bare
+
+## Must not show
+
+- Wolf with the default grin of his turnaround sheet; any expression other than gleeful
+- the hut intact
+```
 
 Give every visible character an explicit emotion and body language taken from the text of that scene, as one `## Must show` bullet each: `- Emotion: Lev — proud; chin up, fists on hips, grinning at Dad` (`Emotion: <name> — <emotion>; <body language>`). Read the emotion from what happens and what is said, not from the character's usual mood, and let it change across the book. Add a `## Must not show` bullet that rules out the default sheet expression, for example `- Lev with the default smile of his turnaround sheet; any expression other than proud`. The audit's `emotions` section checks both. Carry the brief's Avoid items that a picture could break (a snake in the grass, a dark wood) into the scene's Must not show (story rule R26). Keep the anchor, placement and reader-language notes above them. Plan the cover as its own scene-like asset with room for the title rather than reusing the first spread. Assign a [stable scene ID](../story-workflow/references/project.md#scene-identity-and-reading-order) once and record order separately from the ID.
 

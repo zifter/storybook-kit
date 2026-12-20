@@ -30,6 +30,7 @@ Status: confirmed 2026-12-20
 - **Read-aloud pace:** en 120 (the owner timed a book they read every night)
 - **Conditions:** journey, bedtime, real-place, franchise
 - **Text:** new
+- **Profile:** narrative
 - **Retelling source:** none
 
 ## Open questions
@@ -48,7 +49,7 @@ Status: confirmed 2026-12-20
 | `Status` | yes | `draft` while questions are open; `confirmed <YYYY-MM-DD>` once the owner agreed. Only a confirmed brief passes the check. |
 | Reader | yes | Who the story is for: first name and age (an age number is required). With several children, the youngest age sets the sentence limits. |
 | Occasion | yes | Reading situation: bedtime read-aloud, a gift, reading alone, a trip. |
-| Read-aloud time | yes | Minutes, `N` or `N-M` (`5-10 min`, `5-10 минут`). The check turns it into a word range per language. |
+| Read-aloud time | yes | Minutes, `N` or `N-M` (`5-10 min`, `5-10 минут`). Ask whether it is a range, a ceiling or about that long: `up to 3 minutes` (`до 3 минут`) is a ceiling (half to all of it is fine, nothing over it), `2-3 minutes` a range and `3 minutes` an approximate time (each with the 20% margin of R02). The check turns it into a word range per language. |
 | Languages | yes | BCP 47 tags, primary first, separated by commas: `en, ru`. Comments go in parentheses. Several languages are one book with translations. |
 | Genre | yes | The kind of story: adventure, fairy tale, everyday, bedtime... Map it to the closed [catalog genre](../../story-workflow/references/catalog.md) in `project.json`. |
 | Setting | yes | Realistic or fantasy; time and place in a sentence. |
@@ -58,7 +59,8 @@ Status: confirmed 2026-12-20
 | Cast | yes | Everyone who appears in the story: people, companions, creatures, each with a role. Nobody else appears; "maybe" is not an answer. Story rule R24 checks the text against it. |
 | Likeness | yes | `generic` (invented looks, or an agreed fictional design), or `from photos: <who>; photos: <where the owner keeps them>; consent: <who may allow it and agreed>; backends: <generators that may receive the photos>` with relative heights if known. Ask separately whether the person should be recognisable or only inspire the design, who may allow each photo (for a child, a parent or guardian), and which generators may receive it. The photos stay outside the book folder, every repository and every reader edition. Everyone named here is in the Cast. |
 | Conditions | no | The [story-rule conditions](../../story-write/references/story-rules.md) the owner confirmed: any of `journey`, `bedtime`, `real-place`, `franchise`, `retelling`, or `none`. Replaces the keyword inference, which only reads English and Russian. |
-| Text | no | `new` (default), `supplied` (the owner's text, kept word for word; research, planning and the story-rule report are not required) or `adapted`. |
+| Text | no | `new` (default), `supplied` or `adapted`. **Supplied:** the owner's text, kept word for word. Occasion, Read-aloud time, Genre, Setting, Plot type, Companions, Franchise requests and Tone may be left out (they describe a story that already exists); research, concepts and an outline are not required; the report scores the story-craft rules as advice and keeps safety, originality, sources, scene headings, names, facts, cast and Avoid as gates. **Adapted:** the agent adapts the owner's text: every field is needed and every rule is a gate, but there are no concepts to choose and the outline is checked only when there is one. **New:** the whole pipeline. |
+| Profile | no | What kind of book it is, which decides which story-craft rules are gates: `narrative` (default: a child hero with a goal, an obstacle and choices), `lyrical` (a lullaby, poem or song), `explanatory` (nonfiction) or `memoir` (a true family memory). Ask before pitching which constraint may move; the [rule profiles](../../story-write/references/story-rules.md#profiles) list the rules that become advice. |
 | Deferred languages | no | Translation languages the owner agreed to add later; the approval gates skip them until they are removed from this field. |
 | Companions | yes | Pets, toys, creatures, friends; `none` if the hero is alone. |
 | Franchise requests | yes | A named copyrighted character or creature and the original creature that replaces it, or `none`. |

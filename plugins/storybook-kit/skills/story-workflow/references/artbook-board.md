@@ -40,8 +40,16 @@ the board using the actual project images.
 - A style card can carry `prompt`: the project-relative path of a text file with the
   style description sent to the generator. The prompt composer requires it for the
   selected style, together with the card's study `image`.
-- IDs and versions use lowercase letters, digits and hyphens. The ID is unique within
-  the board. Preserve it across revisions for the same subject or option.
+- IDs and versions use lowercase letters, digits and hyphens (at most 80 characters).
+  The ID is unique within the board. Preserve it across revisions for the same subject
+  or option.
+- `kind` is `style`, `character`, `scene`, `place` or `prop`. `place` and `prop` cards
+  are the references of recurring places and props in the
+  [world register](world.md): a subject state's `reference_item` names the card.
+- Every card has a `title` and an `image`. The audit (under `--require-references`),
+  the prompt composer, the study planner and Studio validate the board with one shared
+  schema (`story-render/scripts/board_schema.py`), so a board one of them accepts is
+  accepted by all of them.
 - Image paths are relative to the project folder. Use JPEG, PNG or WebP. Caption and
   style are optional. A style link refers to a style card in the same board. In a
   scene card, include the manuscript scene ID in the title. For generated cards,

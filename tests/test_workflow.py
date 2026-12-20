@@ -11,6 +11,8 @@ import unittest
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[1] / "plugins/storybook-kit/skills"
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from test_edition import jpeg, png, webp  # noqa: E402  real image bytes
 
 
 class WorkflowTests(unittest.TestCase):
@@ -70,7 +72,7 @@ class WorkflowTests(unittest.TestCase):
             heading + "[A](../characters/a/default.md) takes a new route.",
         )
         self.write("characters/a/default.md", "# A")
-        image = b"new selected image"
+        image = jpeg(30, 20)
         self.write("assets/chosen.jpg", image)
         self.write("scenes/S01.jpg", b"old wrong choice")
         self.write(
@@ -126,7 +128,7 @@ class WorkflowTests(unittest.TestCase):
             if '"genre"' in block
         )
         self.write("project.json", example)
-        self.write(example["artifacts"]["cover"], b"\xff\xd8cover\xff\xd9")
+        self.write(example["artifacts"]["cover"], jpeg(600, 900))
         self.write(example["artifacts"]["manuscript"], "# Story")
         result = self.cli("story-review", "audit_project.py", "--require-catalog")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -144,8 +146,10 @@ class WorkflowTests(unittest.TestCase):
         self.write("project.json", example)
         self.write(example["artifacts"]["manuscript"], "# Ticket\n\n## S01 | Rain | Rain\n\nText.")
         self.write(example["translations"][0]["manuscript"], "# Билет\n\n## S01 | Дождь | Дождь\n\nТекст.")
-        self.write(example["artifacts"]["edition"], "{}")
-        self.write(example["translations"][0]["edition"], "{}")
+        for pointer in (example["artifacts"]["edition"], example["translations"][0]["edition"]):
+            html = "index.html" if pointer.endswith("edition.json") else "index.ru.html"
+            self.write(pointer, {"html": html, "scenes": [{"id": "S01", "image": None}]})
+            self.write(str(Path(pointer).parent / html), "<p>edition</p>")
         result = self.cli("story-review", "audit_project.py")
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         self.assertEqual(json.loads(result.stdout)["translations"]["status"], "checked")
@@ -202,12 +206,18 @@ class WorkflowTests(unittest.TestCase):
                 self.assertIn(
                     "cover", json.loads(result.stdout)["catalog"]["problems"][0]
                 )
-        self.write("art/cover.WEBP", b"RIFF")
+        # A cover with an image suffix must also be a readable image of that size.
+        for name, content in (("art/cover.WEBP", b"RIFF"), ("cover.png", b"plain text, not a picture")):
+            with self.subTest(cover=name):
+                self.write(name, content)
+                result = self.catalog(artifacts={"cover": name})
+                self.assertEqual(result.returncode, 1, result.stdout)
+        self.write("art/cover.WEBP", webp(b"VP8X", 600, 900))
         result = self.catalog(artifacts={"cover": "art/cover.WEBP"})
         self.assertEqual(result.returncode, 0, result.stdout)
 
     def test_require_catalog_reports_missing_fields_only_when_requested(self):
-        self.write("cover.png", b"\x89PNG")
+        self.write("cover.png", png(60, 90))
         fields = {
             "genre": "animals",
             "age": "4-6",
