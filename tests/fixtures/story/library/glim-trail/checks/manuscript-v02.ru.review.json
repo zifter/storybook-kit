@@ -1,0 +1,11 @@
+{
+  "manuscript": "manuscript/v02.ru.md",
+  "verdicts": {
+    "meaning": {"pass": true, "note": "every scene says the same as manuscript/v02.md; S03 keeps the question before the page turn"},
+    "facts": {"pass": true, "note": "one bottle cap, the tower and the oak in S04, golden light in S06, as in English"},
+    "names": {"pass": true, "note": "Лёва, Глим, папа as in the brief; Глима, Глиму inflected"},
+    "boundaries": {"pass": true, "note": "no snakes, nobody lost, no injury, as in the brief's Avoid"},
+    "rhythm": {"pass": true, "note": "'шаг за шагом, камень за камнем' is the refrain; 'Глим-глим!' stays"},
+    "landing": {"pass": true, "note": "S06 slows down: feet in the water, a whisper, Глим glows softly"}
+  }
+}
