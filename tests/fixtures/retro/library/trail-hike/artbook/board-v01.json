@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "version": "v01",
+  "selected_style": "pencil",
+  "items": [
+    {"id": "pencil", "kind": "style", "revision": "v01", "title": "Soft pencil", "image": "artbook/studies/pencil.jpg"},
+    {"id": "mia", "kind": "character", "title": "Mia", "image": "artbook/characters/mia/v01.jpg", "style": "pencil"}
+  ]
+}

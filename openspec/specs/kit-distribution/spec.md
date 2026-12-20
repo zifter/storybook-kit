@@ -15,7 +15,7 @@ The repository SHALL contain `.claude-plugin/marketplace.json` that lists the pl
 #### Scenario: Install from GitHub in Claude Code
 
 - **WHEN** a user runs `/plugin marketplace add zifter/storybook-kit` and `/plugin install storybook-kit@storybook-kit`
-- **THEN** the skills `story-workflow`, `story-write`, `story-references`, `story-artbook`, `story-render`, `story-imagegen`, `story-review` and `story-studio` are available
+- **THEN** the skills `story-workflow`, `story-write`, `story-references`, `story-artbook`, `story-render`, `story-imagegen`, `story-review`, `story-studio` and `story-retro` are available
 
 #### Scenario: Manifests pass validation
 

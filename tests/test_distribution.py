@@ -19,6 +19,7 @@ EXPECTED_SKILLS = {
     "story-imagegen",
     "story-references",
     "story-render",
+    "story-retro",
     "story-review",
     "story-studio",
     "story-workflow",

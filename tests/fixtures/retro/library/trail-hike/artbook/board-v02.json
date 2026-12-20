@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "version": "v02",
+  "selected_style": "owner-gouache",
+  "items": [
+    {"id": "pencil", "kind": "style", "revision": "v01", "title": "Soft pencil", "image": "artbook/studies/pencil.jpg"},
+    {"id": "owner-gouache", "kind": "style", "revision": "v01", "title": "Owner's reference", "image": "artbook/studies/owner-gouache.jpg"},
+    {"id": "mia", "kind": "character", "title": "Mia", "image": "artbook/characters/mia/v02.jpg", "style": "owner-gouache"}
+  ]
+}

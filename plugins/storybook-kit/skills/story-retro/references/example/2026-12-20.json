@@ -1,0 +1,102 @@
+{
+  "schema_version": 1,
+  "book": "trail-hike",
+  "date": "2026-12-20",
+  "status": "finished",
+  "report": "retro/2026-12-20.md",
+  "inputs": ["owner-notes.md"],
+  "findings": [
+    {
+      "id": "F1",
+      "stage": "intake",
+      "title": "A lullaby instead of a hiking adventure",
+      "what_happened": "The brief said 'a family walk in the woods' and the first manuscript was a bedtime lullaby with a refrain. The owner rejected it: they wanted an adventure with a goal and a problem on the way.",
+      "evidence": ["brief/v01.md", "manuscript/v01.md", "studio/comments.json#m1", "brief/v02.md"],
+      "root_cause": "story-workflow and story-write infer genre and plot type from the brief and never confirm them; 'bedtime' and 'walk' were read as a lullaby.",
+      "cost": {"rewrites": 1, "regenerations": 0, "note": "brief and manuscript rewritten from scratch"},
+      "proposals": ["P1"]
+    },
+    {
+      "id": "F2",
+      "stage": "references",
+      "title": "A generic pine forest instead of the real trail",
+      "what_happened": "Manuscript v02 and references v01 set the hike in a pine forest. The owner meant Genesis Aphrodite's Trail on the Akamas peninsula, Cyprus: limestone, scrub and a sea view.",
+      "evidence": ["manuscript/v02.md", "references/v01.md", "studio/comments.json#m2", "references/v02.md", "manuscript/v03.md"],
+      "root_cause": "No step asks whether the setting is a real place; story-references only collects references for what the text already says, so an invented setting was never checked.",
+      "cost": {"rewrites": 1, "regenerations": 0, "note": "references and manuscript revised; the forest renders are counted under F3"},
+      "proposals": ["P2"]
+    },
+    {
+      "id": "F3",
+      "stage": "style",
+      "title": "Pencil style picked without asking",
+      "what_happened": "The agent chose a soft pencil style on board v01 and rendered three scenes in it; S01 was rendered in pencil again after the owner objected. Board v02 replaced it with the owner's reference image.",
+      "evidence": ["artbook/v01.md", "artbook/board-v01.json", "artbook/reviews/v01.json#c1", "renders/s01/attempts/v01.json", "renders/s01/attempts/v02.json", "renders/s02/attempts/v01.json", "studio/comments.json#m4", "artbook/board-v02.json"],
+      "root_cause": "story-artbook lets the agent 'choose within the brief' when the owner did not reserve the style, and nothing asks whether the owner already has a reference image.",
+      "cost": {"rewrites": 0, "regenerations": 3, "note": "three succeeded pencil renders rejected; board and art book revised"},
+      "proposals": ["P3"]
+    },
+    {
+      "id": "F4",
+      "stage": "story",
+      "title": "Images before the owner had approved the text",
+      "what_happened": "The first renders (2026-11-03) were made from manuscript v01/v02, before the owner had read the text. Text feedback kept arriving after rendering had started.",
+      "evidence": ["renders/s01/attempts/v01.json", "renders/s02/attempts/v01.json", "studio/comments.json#m2", "studio/comments.json#m3"],
+      "root_cause": "story-workflow has an approval stop only for the art-book board; there is no text approval gate before rendering.",
+      "cost": {"rewrites": 0, "regenerations": 0, "note": "the same three renders as F3 were also made on unapproved text"},
+      "proposals": ["P4"]
+    },
+    {
+      "id": "F5",
+      "stage": "translation",
+      "title": "Two books instead of one book with a language switch",
+      "what_happened": "The Russian version was created as a separate book, trail-hike-ru, with the same scene IDs, instead of a translations entry of trail-hike.",
+      "evidence": ["project.json", "../trail-hike-ru/project.json", "brief/v02.md"],
+      "root_cause": "story-workflow starts a new book per request; it does not check the brief's languages or the library for the same book in another language, and the translations format is only documented in references/project.md.",
+      "cost": {"rewrites": 0, "regenerations": 0, "books": 1, "note": "a duplicate book to merge; Studio cannot switch languages"},
+      "proposals": ["P5"]
+    }
+  ],
+  "proposals": [
+    {
+      "id": "P1",
+      "skill": "story-workflow",
+      "file": "plugins/storybook-kit/skills/story-workflow/SKILL.md",
+      "change": "Add before step 1: 'Confirm the brief before writing. Restate in one short list the genre, the plot type (adventure, bedtime/lullaby, memory, ...), the reader's age, the setting (a real place or invented), the languages, the style source and which choices the owner keeps. Record the answers in story.md and wait for the owner's confirmation; ask again when the answer changes the plot type.'",
+      "effect": "Genre and plot type are agreed before the first manuscript, so a lullaby/adventure mismatch is caught at zero rewrites.",
+      "findings": ["F1"]
+    },
+    {
+      "id": "P2",
+      "skill": "story-references",
+      "file": "plugins/storybook-kit/skills/story-references/SKILL.md",
+      "change": "Add a paragraph: 'Real places. When the brief or the owner names or implies a real place (a trail, a town, a house), record it as an environment reference with its name, region and sources before the manuscript describes it, and list its distinctive features (terrain, vegetation, landmarks). Never replace a real place with a generic setting; ask when it is unclear whether a place is real.'",
+      "effect": "The text and the references describe the real location from the first draft; no setting rewrite.",
+      "findings": ["F2"]
+    },
+    {
+      "id": "P3",
+      "skill": "story-artbook",
+      "file": "plugins/storybook-kit/skills/story-artbook/SKILL.md",
+      "change": "Replace 'If the visual direction is open, compare two or three treatments' with: 'Style intake: before any study, ask whether the owner has a reference image, an artist or a medium in mind, and whether they want to choose. Use a supplied reference as the first style card. Pick a style yourself only when the owner says so, and record who chose it on the board. If the direction is open, compare two or three treatments of the same scene.'",
+      "effect": "No renders in a style the owner did not ask for; in this book it would have saved three regenerations.",
+      "findings": ["F3"]
+    },
+    {
+      "id": "P4",
+      "skill": "story-workflow",
+      "file": "plugins/storybook-kit/skills/story-workflow/SKILL.md",
+      "change": "Add after step 1: 'Text approval gate: show the manuscript to the owner and wait for explicit approval before rendering any scene, study or cover. Record the approved manuscript version in story.md. Skip the gate only when the owner waived it.'",
+      "effect": "Images are only made from approved text, so text feedback never invalidates renders.",
+      "findings": ["F4"]
+    },
+    {
+      "id": "P5",
+      "skill": "story-workflow",
+      "file": "plugins/storybook-kit/skills/story-workflow/SKILL.md",
+      "change": "Add to the first paragraph: 'One book, many languages: when the brief names several languages, or the library already holds the same story in another language, keep one book folder and add each other language as a translations entry (references/project.md#translations). Never create a second book for a translation.'",
+      "effect": "One project with a language switch in Studio and editions; no duplicate book to merge.",
+      "findings": ["F5"]
+    }
+  ]
+}

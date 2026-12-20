@@ -30,7 +30,7 @@ or in one step on Claude Code 2.1.275 or later:
 
 From a shell, the same is `claude plugin marketplace add zifter/storybook-kit` and
 `claude plugin install storybook-kit@storybook-kit` (add `--scope project` to both to
-record them in the project's `.claude/settings.json`). Restart the session; the seven
+record them in the project's `.claude/settings.json`). Restart the session; the nine
 `story-*` skills appear under the `storybook-kit` plugin.
 
 For local development, add the checkout instead of the GitHub source:
@@ -59,6 +59,7 @@ You can also start with an existing chapter and ask for illustration placements 
 | [Generate images](plugins/storybook-kit/skills/story-imagegen/SKILL.md) | Images from the generator the current agent can reach (Codex, Codex CLI from Claude Code, OpenAI API, a custom command), with a receipt per call. |
 | [Review](plugins/storybook-kit/skills/story-review/SKILL.md) | Checks against the scene brief, selected illustrations, and assembly when requested. |
 | [Storybook Studio](plugins/storybook-kit/skills/story-studio/SKILL.md) | A local web app to read, compare and review every book in a library. |
+| [Retrospective](plugins/storybook-kit/skills/story-retro/SKILL.md) | After a book is finished or abandoned: what went wrong by stage, its cost, and proposed changes to the Kit's skills. |
 
 ## How it works
 
@@ -140,6 +141,44 @@ uv run /path/to/storybook-kit/plugins/storybook-kit/studio/studio.py \
 Then open <http://127.0.0.1:8780/>. An agent with the plugin installed starts it when
 asked to "open Studio" through the [story-studio](plugins/storybook-kit/skills/story-studio/SKILL.md)
 skill.
+
+## Book retrospective
+
+Run a retrospective when a book is finished, when it is abandoned, or when it took
+far more rewrites or regenerations than expected. Ask the agent, for example:
+
+> Run a Storybook Kit retrospective on library/trail-hike. My feedback is in notes.md.
+
+The [story-retro](plugins/storybook-kit/skills/story-retro/SKILL.md) skill first
+collects what the Kit already stored for the book (versions of the brief, manuscript,
+references, art book and scene specs; art-book boards and reviews; render receipts and
+selections; Studio comments; the audit; other books in the library that look like a
+split translation) into a JSON timeline with per-stage signals:
+
+```sh
+python3 plugins/storybook-kit/skills/story-retro/scripts/retro.py timeline library/<book-id> \
+  --notes notes.md
+```
+
+It then goes through the stages (intake, story, references, style, characters, image
+generation, audit and build, translation) and, for each problem, records what happened
+with file paths as evidence, the root cause in the process or a skill, and the cost in
+rewrites and regenerations. It writes `library/<book-id>/retro/<date>.md` and a summary
+`retro/<date>.json` with a concrete change per root cause: the skill file, the text or
+diff to add and the expected effect. It only proposes: no skill, book file or
+selection is changed. Take the proposals you agree with into a Kit change.
+
+Validate a summary and compare the retros of a library by stage and by skill:
+
+```sh
+python3 plugins/storybook-kit/skills/story-retro/scripts/retro.py check library/<book-id>/retro/<date>.json
+python3 plugins/storybook-kit/skills/story-retro/scripts/retro.py aggregate library
+```
+
+The [worked example](plugins/storybook-kit/skills/story-retro/references/example/2026-12-20.md)
+shows five typical failures: a lullaby written when the owner wanted a hiking
+adventure, a generic forest instead of a real trail, a style picked without asking,
+images made before the text was approved, and a translation made as a second book.
 
 ## Verify a book
 
