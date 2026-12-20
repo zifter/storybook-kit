@@ -152,6 +152,52 @@ class SkillPathTests(unittest.TestCase):
             if "<skill-dir>" in text:
                 self.assertIn("folder that holds this SKILL.md", text, path.parent.name)
 
+    def test_every_entry_point_stops_clearly_below_python_3_11(self):
+        """Each script with a __main__ checks the version before any other import and
+        parses on Python 3.8 syntax, so an old python3 prints a message, not a traceback."""
+        import ast  # noqa: PLC0415
+
+        entry_points = [p for p in [*SKILLS.glob("*/scripts/*.py"), PLUGIN / "studio/studio.py"]
+                        if "__main__" in p.read_text(encoding="utf-8")]
+        self.assertGreaterEqual(len(entry_points), 14)
+        for path in entry_points:
+            source = path.read_text(encoding="utf-8")
+            tree = ast.parse(source, feature_version=(3, 8))
+            body = [node for node in tree.body
+                    if not (isinstance(node, ast.Expr) and isinstance(node.value, ast.Constant))]
+            self.assertIsInstance(body[0], ast.Import, path.name)
+            self.assertEqual([alias.name for alias in body[0].names], ["sys"], path.name)
+            guard = body[1]
+            self.assertIsInstance(guard, ast.If, path.name)
+            self.assertIn("sys.version_info < (3, 11)", ast.unparse(guard.test), path.name)
+        for module in [*SKILLS.glob("*/scripts/*.py")]:
+            ast.parse(module.read_text(encoding="utf-8"), feature_version=(3, 8))
+
+    def test_old_python_gets_a_message(self):
+        old = shutil.which("python3.9") or shutil.which("python3.10")
+        if old is None:
+            for candidate in ("/usr/bin/python3",):
+                done = subprocess.run([candidate, "-c", "import sys; print(sys.version_info < (3, 11))"],
+                                      capture_output=True, text=True, check=False) if Path(candidate).exists() else None
+                if done and done.stdout.strip() == "True":
+                    old = candidate
+        if old is None:
+            self.skipTest("no Python older than 3.11 here; CI runs this on 3.9")
+        script = SKILLS / "story-review/scripts/audit_project.py"
+        done = subprocess.run([old, "-B", str(script), "--help"], capture_output=True, text=True, check=False)
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("audit_project.py: Storybook Kit needs Python 3.11 or newer", done.stderr)
+        self.assertNotIn("Traceback", done.stderr)
+
+    def test_examples_use_invented_places(self):
+        """The Kit's examples once put a real trail in the wrong place; they are invented now."""
+        for root in (PLUGIN, ROOT / "tests/fixtures"):
+            for path in root.rglob("*"):
+                if path.is_file() and path.suffix in (".md", ".json"):
+                    text = path.read_text(encoding="utf-8")
+                    for word in ("Akamas", "Aphrodite", "Афродит"):
+                        self.assertNotIn(word, text, f"{path.relative_to(ROOT)} names {word}")
+
     def test_scripts_run_from_an_installed_copy_in_another_workspace(self):
         with tempfile.TemporaryDirectory() as temporary:
             temporary = Path(temporary).resolve()

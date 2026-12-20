@@ -11,6 +11,16 @@ The script never retries an attempt on its own: `reuse` jobs are skipped, and
 `retry_needed` or `reconcile` jobs run only with --retry.
 """
 
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
+
 import argparse
 import base64
 import concurrent.futures

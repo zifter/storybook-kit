@@ -5,12 +5,25 @@
       writes manuscript_approval (the manuscript path and the SHA-256 of its
       read-aloud words) to project.json, at the top level for the primary text
       or in the translation
-  check <book> [--primary | --language L] [--quiet]
-      exit 0 when every requested text is approved and unchanged since
+  record <book> --cast --by TEXT [--date YYYY-MM-DD] [--note TEXT]
+      writes cast_approval: the art-book board's character turnaround sheets and
+      the height line-up, with the SHA-256 of each image
+  check <book> [--primary | --language L | --cast] [--quiet]
+      exit 0 when every requested text (or the cast) is approved and unchanged since
 
 The audit (story-review/scripts/audit_project.py) imports this module to report
 the approval section.
 """
+
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
 
 import argparse
 import datetime
@@ -18,7 +31,6 @@ import hashlib
 import json
 import os
 import re
-import sys
 import tempfile
 from pathlib import Path
 
@@ -26,9 +38,12 @@ SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "story-review/scripts"))
 sys.path.insert(0, str(SKILLS / "story-write/scripts"))
 from project_files import project_path  # noqa: E402
-from story_text import parse_manuscript  # noqa: E402
+from story_text import words_digest as text_digest  # noqa: E402
 
 FIELD = "manuscript_approval"
+CAST = "cast_approval"
+LINEUP = ("lineup", "cast-lineup", "height-lineup")
+EXPRESSIONS = "-expressions"
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 
 
@@ -39,9 +54,100 @@ def digest(path):
 def words_digest(path):
     """SHA-256 of the read-aloud words: title, scene IDs, headings, image descriptions
     and paragraphs. Character links, comments and line wrapping do not change it."""
-    book = parse_manuscript(path.read_text(encoding="utf-8"))
-    normal = json.dumps(book, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
-    return hashlib.sha256(normal.encode("utf-8")).hexdigest()
+    return text_digest(path.read_text(encoding="utf-8"))
+
+
+# Cast: turnaround sheets and the height line-up --------------------------------
+
+
+def cast_items(root, project):
+    """(board path, {card id: image path}) for the character cards and the line-up card
+    of the active art-book board."""
+    pointer = (project.get("artifacts") or {}).get("artbook_board")
+    if not isinstance(pointer, str):
+        raise ValueError("project.json has no artifacts.artbook_board")
+    board_path = project_path(root, pointer)
+    try:
+        board = json.loads(board_path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        raise ValueError(f"{pointer}: {error}") from None
+    items = {}
+    for item in board.get("items", []) if isinstance(board, dict) else []:
+        if not isinstance(item, dict) or not isinstance(item.get("image"), str):
+            continue
+        if item.get("kind") == "character" or (item.get("kind") == "scene" and item.get("id") in LINEUP):
+            items[item.get("id")] = item["image"]
+    return pointer, items
+
+
+def cast_state(root, project):
+    """Status of the cast approval: approved, missing, stale or invalid."""
+    approval = project.get(CAST)
+    result = {"status": "missing", "problem": None}
+    if approval is None:
+        return result
+    if not isinstance(approval, dict) or not isinstance(approval.get("items"), dict) \
+            or not isinstance(approval.get("approved_on"), str) or not DATE.fullmatch(approval["approved_on"]):
+        return {**result, "status": "invalid", "problem": f"{CAST} needs board, items and approved_on"}
+    result.update(board=approval.get("board"), approved_on=approval["approved_on"])
+    try:
+        board, items = cast_items(root, project)
+    except ValueError as error:
+        return {**result, "status": "invalid", "problem": str(error)}
+    changed = []
+    for item_id, image in items.items():
+        recorded = approval["items"].get(item_id)
+        try:
+            path = project_path(root, image)
+        except (TypeError, ValueError):
+            path = None
+        if recorded is None:
+            changed.append(f"{item_id} is new")
+        elif path is None or not path.is_file() or digest(path) != recorded:
+            changed.append(f"{item_id} changed")
+    changed += [f"{item_id} was removed" for item_id in approval["items"] if item_id not in items]
+    if changed:
+        return {**result, "status": "stale", "problem": "since the cast approval: " + ", ".join(changed)}
+    return {**result, "status": "approved"}
+
+
+def record_cast(root, project, by, date, note):
+    board, items = cast_items(root, project)
+    characters = [item for item in items if item not in LINEUP]
+    if not characters:
+        raise ValueError(f"{board} has no character cards (turnaround sheets) with an image")
+    if not any(item in LINEUP for item in items):
+        raise ValueError(f"{board} has no height line-up: add a scene card with id 'lineup'")
+    hashes = {}
+    for item_id, image in items.items():
+        path = project_path(root, image)
+        if not path.is_file():
+            raise ValueError(f"{item_id}: {image} does not exist")
+        hashes[item_id] = digest(path)
+    approval = {"board": board, "items": hashes, "approved_by": by, "approved_on": date}
+    if note:
+        approval["note"] = note
+    project[CAST] = approval
+    write_project(root, project)
+    main = main_characters(root, project) or [i for i in characters if not i.endswith(EXPRESSIONS)]
+    warnings = [f"{character}: no expression sheet (a character card '{character}{EXPRESSIONS}')"
+                for character in main if f"{character}{EXPRESSIONS}" not in items]
+    return {CAST: approval, "warnings": warnings}
+
+
+def main_characters(root, project):
+    """Character IDs of the register that are visible in two scenes or more."""
+    pointer = (project.get("artifacts") or {}).get("characters")
+    try:
+        register = json.loads(project_path(root, pointer).read_text(encoding="utf-8")) if pointer else {}
+    except (OSError, ValueError, TypeError):
+        return []
+    counts = {}
+    for entry in (register.get("scenes") or {}).values() if isinstance(register, dict) else []:
+        for visible in entry.get("visible", []) if isinstance(entry, dict) else []:
+            if isinstance(visible, dict) and visible.get("character"):
+                counts[visible["character"]] = counts.get(visible["character"], 0) + 1
+    return sorted(character for character, count in counts.items() if count >= 2)
 
 
 def texts(project):
@@ -110,6 +216,20 @@ def audit(root, project, required=False):
                 problems.append(f"{label}: manuscript {item['manuscript']} is not approved")
             elif item is found[0] and has_renders(root):
                 warnings.append(f"{label}: render receipts exist, but the manuscript is not approved")
+    primary = project.get(FIELD) if isinstance(project.get(FIELD), dict) else None
+    if primary and found and found[0]["status"] == "approved":
+        if primary.get("check_ok") is False:
+            warnings.append(f"primary: approved over failed rules in {primary.get('check')}")
+        if primary.get("overrides"):
+            warnings.append(f"primary: the owner overrode {', '.join(primary['overrides'])}")
+        early = renders_before(root, primary["approved_on"])
+        if early:
+            warnings.append(f"primary: {early} render receipt(s) predate the approval of {primary['approved_on']}")
+    for item in found[1:]:
+        holder = next((t for t in project.get("translations") or []
+                       if isinstance(t, dict) and t.get("language") == item["language"]), {})
+        if item["status"] == "approved" and (holder.get(FIELD) or {}).get("check_ok") is False:
+            warnings.append(f"{item['language']}: approved over failed checks")
     statuses = {item["status"] for item in found}
     overall = (
         "invalid" if "invalid" in statuses
@@ -118,7 +238,26 @@ def audit(root, project, required=False):
         else "missing" if statuses == {"missing"}
         else "partial"
     )
-    return {"status": overall, "languages": found, "problems": problems, "warnings": warnings}
+    cast = cast_state(root, project) if (project.get("artifacts") or {}).get("artbook_board") else None
+    if cast and cast["status"] in ("stale", "invalid"):
+        warnings.append(f"cast: {cast['problem']}")
+    result = {"status": overall, "languages": found, "problems": problems, "warnings": warnings}
+    if cast is not None:
+        result["cast"] = cast
+    return result
+
+
+def renders_before(root, approved_on):
+    """Render receipts created before the approval date."""
+    count = 0
+    for receipt in (root / "renders").glob("*/attempts/*.json"):
+        try:
+            created = json.loads(receipt.read_text(encoding="utf-8")).get("created_at")
+        except (OSError, ValueError, AttributeError):
+            continue
+        if isinstance(created, str) and created[:10] < approved_on:
+            count += 1
+    return count
 
 
 def write_project(root, project):
@@ -151,6 +290,9 @@ def record(root, project, language, by, date, note):
         if data.get("sha256") == digest(path):
             approval["check"] = check.relative_to(root).as_posix()
             approval["check_ok"] = bool(data.get("ok"))
+            overridden = (data.get("score") or {}).get("overridden") or []
+            if overridden:
+                approval["overrides"] = list(overridden)
             if not data.get("ok"):
                 warnings.append(f"{approval['check']} has failed rules; the owner approved it anyway")
         else:
@@ -173,11 +315,15 @@ def main():
     rec.add_argument("--language", help="a translation's language (default: the primary text)")
     rec.add_argument("--date", default=datetime.date.today().isoformat(), help="YYYY-MM-DD (default: today)")
     rec.add_argument("--note", help="what was approved or asked to change")
+    rec.add_argument("--cast", action="store_true",
+                     help="approve the cast: turnaround sheets and the height line-up on the active board")
     chk = sub.add_parser("check", help="exit 0 when the texts are approved and unchanged")
     chk.add_argument("book", type=Path)
     scope = chk.add_mutually_exclusive_group()
     scope.add_argument("--primary", action="store_true", help="only the primary text (the illustration gate)")
     scope.add_argument("--language", action="append", help="only these languages")
+    scope.add_argument("--cast", action="store_true",
+                       help="the cast approval (turnaround sheets and line-up) instead of the texts")
     chk.add_argument("--quiet", "-q", action="store_true", help="one line per text instead of JSON")
     args = parser.parse_args()
     root = args.book.resolve()
@@ -190,8 +336,24 @@ def main():
                 raise ValueError("--date must be YYYY-MM-DD")
             if not args.by.strip():
                 raise ValueError("--by must not be empty")
+            if args.cast:
+                if args.language:
+                    raise ValueError("--cast and --language exclude each other")
+                print(json.dumps(record_cast(root, project, args.by.strip(), args.date, args.note),
+                                 indent=2, ensure_ascii=False))
+                return
             print(json.dumps(record(root, project, args.language, args.by.strip(), args.date, args.note),
                              indent=2, ensure_ascii=False))
+            return
+        if args.cast:
+            cast = cast_state(root, project)
+            if args.quiet:
+                print(f"cast: {cast['status']}" + (f" ({cast['problem']})" if cast["problem"] else ""))
+            else:
+                print(json.dumps({"cast": cast, "approved": cast["status"] == "approved"},
+                                 indent=2, ensure_ascii=False))
+            if cast["status"] != "approved":
+                raise SystemExit(1)
             return
         languages = [project.get("language")] if args.primary else args.language
         found = states(root, project, languages)

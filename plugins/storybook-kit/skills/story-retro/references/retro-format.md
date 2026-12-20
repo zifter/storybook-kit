@@ -26,6 +26,9 @@ These came from real books and are the first things to check.
 | Images made before the text was approved | `text_feedback_after_renders`, `renders_before_approval` | No text approval gate before rendering | `story-approve` gate; `approval.py check --primary`; audit `--require-approval` |
 | Two books instead of one with a language switch | `split_translation` | Languages not checked at intake; translations not used | brief Languages; `story-translate` |
 | A franchise character in the story (the owner asked for a Pokémon) | comments or notes about the creature, a renamed companion between manuscript versions | Franchise request taken literally | brief Franchise requests; story rules R15 and R16: an original creature in that spirit |
+| Real-person likeness asked after the renders (the characters should look like the family; a parent added to the cast) | manuscript versions after the first render (`version:manuscript` events), character references redone, scenes redrawn | Cast and likeness not asked at intake; no cast approval before scenes | brief Cast and Likeness; story rule R24; `story-artbook` turnaround sheets and line-up; `approval.py check --cast` |
+| The same face in every scene (one smiling expression throughout) | owner comments on faces, scenes redrawn for expression, the audit's `emotions` warnings | The turnaround sheet carried one expression and the scene specs set no emotion | `story-artbook` expression sheets; `story-write` `Emotion:` lines in Must show and the default expression in Must not show; audit `emotions`, `--require-emotions` |
+| A first attempt abandoned and restarted as another book | `related_book` | The new request was started as a new book instead of a new brief version | `story-workflow` legacy and cast-change routes; a new brief version |
 
 When a book followed the story pipeline, read its `checks/` reports too: a rule
 that passed in the self-review but was hit by the owner's feedback is a finding
@@ -84,7 +87,12 @@ about that rule (too loose, or judged without evidence).
 - `stage` is one of `intake`, `story`, `references`, `style`, `characters`,
   `imagegen`, `audit`, `translation`, `other`.
 - `evidence` paths are relative to the book folder (`../<other-book>/...` for a
-  sibling book); `#<id>` names a comment.
+  sibling book); `#<id>` names a comment. `retro.py check` fails when a path does not
+  exist.
+- A proposal's `file` must exist in the Kit unless the proposal sets
+  `"new_file": true`.
+- Keep private names out of the summary and the report; a saved `--output` timeline
+  can contain them (job IDs, comments), so do not share it.
 - `cost` values are non-negative counts; `rewrites` and `regenerations` are summed by
   `aggregate`; other count keys (such as `books`) and a free-text `note` are allowed.
 - Every proposal names a `story-*` skill, a file inside that skill's folder and at

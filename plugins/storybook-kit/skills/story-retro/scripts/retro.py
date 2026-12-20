@@ -7,8 +7,10 @@
       receipts and selections; Studio comments; the audit; sibling books in the same
       library) and print a JSON timeline with per-stage signals. Read-only.
 
-  retro.py check <summary.json>
-      Validate a retro summary (library/<id>/retro/<date>.json). Exit 1 on problems.
+  retro.py check <summary.json> [--book DIR]
+      Validate a retro summary (library/<id>/retro/<date>.json): its fields, that
+      every evidence path exists in the book (the summary's book folder, or --book)
+      and that every proposal file exists in the Kit. Exit 1 on problems.
 
   retro.py aggregate <library> [--output FILE]
       Validate every library/*/retro/*.json and print totals by stage and by skill.
@@ -16,12 +18,21 @@
 Python 3.11+, standard library only.
 """
 
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
+
 import argparse
 import datetime
 import json
 import re
 import subprocess
-import sys
 from collections import Counter, defaultdict
 from pathlib import Path
 
@@ -41,7 +52,10 @@ STATUSES = ("finished", "abandoned", "in-progress")
 SKILL = re.compile(r"story-[a-z0-9-]+")
 DATE = re.compile(r"\d{4}-\d{2}-\d{2}")
 VERSIONED = re.compile(r"^(?P<prefix>.*?)v(?P<number>\d+)(?P<ext>\.[A-Za-z0-9]+)$")
-AUDIT = Path(__file__).resolve().parents[2] / "story-review/scripts/audit_project.py"
+SKILLS = Path(__file__).resolve().parents[2]
+AUDIT = SKILLS / "story-review/scripts/audit_project.py"
+AUDIT_VERDICT = re.compile(r"^audit (passed|failed)")
+WORD = re.compile(r"[^\W\d_]{4,}")
 
 # Families of versioned working files: manifest key -> default location.
 FAMILIES = {
@@ -273,8 +287,10 @@ def run_audit(root):
     except (OSError, subprocess.TimeoutExpired) as error:
         return {"ran": False, "error": str(error)}
     lines = [line for line in done.stdout.splitlines() if line.strip()]
-    if not lines:
-        return {"ran": True, "passed": False, "problems": [], "error": done.stderr.strip()}
+    if not lines or not AUDIT_VERDICT.match(lines[0]):
+        # The audit itself did not run (an old Python, a crash): that is not a book problem.
+        error = (done.stderr.strip().splitlines() or ["no output"])[-1]
+        return {"ran": False, "error": f"the audit did not run: {error}"}
     return {"ran": True, "passed": done.returncode == 0, "problems": lines[1:]}
 
 
@@ -321,11 +337,74 @@ def collect_siblings(root, project):
     return siblings
 
 
+def brief_field(root, project, name):
+    pointer = (project.get("artifacts") or {}).get("brief")
+    candidates = [inside(root, pointer)] if isinstance(pointer, str) else []
+    candidates += sorted((root / "brief").glob("v*.md"), reverse=True)
+    for path in candidates:
+        if path is not None and path.is_file():
+            match = re.search(rf"^\s*[-*]\s+\*\*{re.escape(name)}:\*\*\s*(.+)$",
+                              path.read_text(encoding="utf-8"), re.MULTILINE)
+            if match:
+                return match[1].strip()
+    return ""
+
+
+def keywords(*texts):
+    return {word.lower() for text in texts for word in WORD.findall(text or "")}
+
+
+def collect_related(root, project, siblings):
+    """Other books in the library that share the reader, the real place or title and
+    ID words: an abandoned first attempt at the same book, for example."""
+    library = root.parent
+    mine = {
+        "reader": keywords(brief_field(root, project, "Reader")),
+        "place": keywords(brief_field(root, project, "Real places")),
+        "title": keywords(project.get("title"), project.get("id", root.name).replace("-", " ")),
+    }
+    split = {s["path"] for s in siblings}
+    related = []
+    for other in sorted(library.glob("*/project.json")):
+        if other.parent == root or other.parent.name in split:
+            continue
+        data = read_json(other)
+        if not isinstance(data, dict):
+            continue
+        theirs = {
+            "reader": keywords(brief_field(other.parent, data, "Reader")),
+            "place": keywords(brief_field(other.parent, data, "Real places")),
+            "title": keywords(data.get("title"), data.get("id", other.parent.name).replace("-", " ")),
+        }
+        shared = {key: sorted(mine[key] & theirs[key]) for key in mine if mine[key] & theirs[key]}
+        if shared:
+            related.append({"id": data.get("id", other.parent.name), "path": other.parent.name,
+                            "language": data.get("language"), "title": data.get("title"), "shared": shared})
+    return related
+
+
+def version_events(root, versions):
+    """File modification times of the brief, manuscript and scene-spec versions. A copy
+    or a fresh checkout resets them, so they are leads, not proof."""
+    events = []
+    families = {key: versions.get(key, {}) for key in ("brief", "manuscript")}
+    for scene, langs in versions.get("scene_specs", {}).items():
+        families[f"spec:{scene}"] = langs
+    for family, langs in families.items():
+        for paths in langs.values():
+            for relative in paths:
+                path = root / relative
+                stamp = datetime.datetime.fromtimestamp(path.stat().st_mtime, datetime.timezone.utc)
+                events.append({"at": stamp.strftime("%Y-%m-%dT%H:%M:%SZ"), "kind": f"version:{family.split(':')[0]}",
+                               "path": relative, "summary": "file modified (mtime)"})
+    return events
+
+
 def signal(stage, kind, count, evidence, note):
     return {"stage": stage, "kind": kind, "count": count, "evidence": evidence, "note": note}
 
 
-def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, approval=None):
+def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, approval=None, related=()):
     signals = []
     for key, (stage, _) in FAMILIES.items():
         if key == "artbook_board":
@@ -406,6 +485,12 @@ def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, 
     if audit.get("ran") and not audit.get("passed"):
         signals.append(signal("audit", "audit_problems", len(audit.get("problems", [])),
                               ["project.json"], "the audit does not pass now"))
+    for book in related:
+        reasons = "; ".join(f"{key}: {', '.join(words)}" for key, words in book["shared"].items())
+        signals.append(
+            signal("intake", "related_book", 1, [f"../{book['path']}/project.json"],
+                   f"book '{book['id']}' shares {reasons}: an earlier or abandoned attempt at the same book?")
+        )
     for sibling in siblings:
         signals.append(
             signal("translation", "split_translation", 1, [f"../{sibling['path']}/project.json"],
@@ -430,7 +515,8 @@ def timeline(root, notes, audit):
     jobs = collect_renders(root, project)
     audit_report = run_audit(root) if audit else {"ran": False}
     siblings = collect_siblings(root, project)
-    events = [
+    related = collect_related(root, project, siblings)
+    events = version_events(root, versions) + [
         {"at": r["created_at"], "kind": f"render:{r['status']}", "path": r["path"],
          "summary": f"{j['id']} {r['style'] or ''}".strip()}
         for j in jobs for r in j["receipts"] if r["created_at"]
@@ -463,13 +549,15 @@ def timeline(root, notes, audit):
         "events": events,
         "audit": audit_report,
         "siblings": siblings,
+        "related_books": related,
         "signals": collect_signals(versions, boards, reviews, comments, jobs, audit_report, siblings,
-                                   project.get("manuscript_approval")),
+                                   project.get("manuscript_approval"), related),
     }
 
 
-def check_summary(data):
-    """Return a list of problems in a retro summary."""
+def check_summary(data, book=None):
+    """Return a list of problems in a retro summary. With ``book`` (the book folder),
+    also check that the evidence exists there and the proposal files in the Kit."""
     problems = []
 
     def need(condition, message):
@@ -506,8 +594,12 @@ def check_summary(data):
         evidence = finding.get("evidence")
         need(isinstance(evidence, list) and evidence, f"{key}: evidence needs at least one path")
         for path in evidence or []:
-            need(isinstance(path, str) and path and not path.startswith("/") and "\\" not in path,
-                 f"{key}: evidence path {path!r} must be relative to the book")
+            relative = isinstance(path, str) and path and not path.startswith("/") and "\\" not in path
+            need(relative, f"{key}: evidence path {path!r} must be relative to the book")
+            if relative and book is not None:
+                target = (book / path.split("#")[0]).resolve()
+                need(target.is_relative_to(book.parent) and target.exists(),
+                     f"{key}: evidence {path} does not exist in {book.name}")
         cost = finding.get("cost")
         need(isinstance(cost, dict), f"{key}: cost is required")
         for name, value in (cost or {}).items():
@@ -522,8 +614,11 @@ def check_summary(data):
         skill = proposal.get("skill")
         need(isinstance(skill, str) and SKILL.fullmatch(skill), f"{key}: skill must be a story-* skill name")
         path = proposal.get("file")
-        need(isinstance(path, str) and isinstance(skill, str) and f"skills/{skill}/" in path,
-             f"{key}: file must be a path inside skills/{skill}/")
+        inside_skill = isinstance(path, str) and isinstance(skill, str) and f"skills/{skill}/" in path
+        need(inside_skill, f"{key}: file must be a path inside skills/{skill}/")
+        if inside_skill and not proposal.get("new_file"):
+            target = SKILLS / path.split("skills/", 1)[1]
+            need(target.is_file(), f"{key}: {path} does not exist in the Kit (set \"new_file\": true for a new file)")
         for field in ("change", "effect"):
             need(isinstance(proposal.get(field), str) and proposal[field].strip(), f"{key}: {field} is required")
         refs = proposal.get("findings")
@@ -541,7 +636,7 @@ def aggregate(library):
         if not DATE.match(path.stem):
             continue
         data = read_json(path)
-        problems = check_summary(data)
+        problems = check_summary(data, path.parent.parent)
         name = path.relative_to(library).as_posix()
         if problems:
             invalid.append({"path": name, "problems": problems})
@@ -593,6 +688,8 @@ def main():
     one.add_argument("--output", type=Path, help="write the JSON here instead of stdout")
     check = commands.add_parser("check", help="validate a retro summary")
     check.add_argument("summary", type=Path)
+    check.add_argument("--book", type=Path,
+                       help="book folder for the evidence paths (default: the folder above retro/)")
     many = commands.add_parser("aggregate", help="totals across the retros of a library")
     many.add_argument("library", type=Path)
     many.add_argument("--output", type=Path)
@@ -604,7 +701,14 @@ def main():
                     raise ValueError(f"No notes file at {note}")
             emit(timeline(args.project.resolve(), args.notes, args.audit), args.output)
         elif args.command == "check":
-            problems = check_summary(read_json(args.summary))
+            book = args.book.resolve() if args.book else args.summary.resolve().parent.parent
+            if not (book / "project.json").is_file():
+                if args.book:
+                    raise ValueError(f"{args.book} has no project.json")
+                book = None
+            problems = check_summary(read_json(args.summary), book)
+            if book is None:
+                print("note: no book folder found; evidence paths were not checked (use --book)", file=sys.stderr)
             if problems:
                 print(f"retro summary invalid: {len(problems)} problems")
                 print("\n".join(problems))

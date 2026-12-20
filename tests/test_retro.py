@@ -106,7 +106,7 @@ class RetroTests(unittest.TestCase):
     def test_translations_entry_is_not_a_split(self):
         project = json.loads((self.book / "project.json").read_text(encoding="utf-8"))
         project["translations"] = [
-            {"language": "ru", "title": "Тропой богини", "manuscript": "manuscript/v03.ru.md"}
+            {"language": "ru", "title": "По тропе Чаячьей скалы", "manuscript": "manuscript/v03.ru.md"}
         ]
         (self.book / "project.json").write_text(json.dumps(project), encoding="utf-8")
         shutil.rmtree(self.library / "trail-hike-ru")
@@ -137,6 +137,66 @@ class RetroTests(unittest.TestCase):
             self.assertTrue((ROOT / proposal["file"]).is_file(), proposal["file"])
         self.assertTrue((SKILL / "references/example" / "2026-12-20.md").is_file())
 
+    def test_check_verifies_evidence_and_proposal_files(self):
+        example = json.loads(EXAMPLE.read_text(encoding="utf-8"))
+        retro = self.book / "retro"
+        retro.mkdir()
+        (retro / "2026-12-20.json").write_text(json.dumps(example), encoding="utf-8")
+        done = run("check", retro / "2026-12-20.json")
+        self.assertEqual(done.returncode, 0, done.stdout)
+        example["findings"][0]["evidence"].append("references/NOPE.md")
+        example["findings"][1]["evidence"].append("manuscript/v99.md#x")
+        example["proposals"][0]["file"] = "plugins/storybook-kit/skills/story-workflow/missing.md"
+        (retro / "2026-12-21.json").write_text(json.dumps(example), encoding="utf-8")
+        done = run("check", retro / "2026-12-21.json")
+        self.assertEqual(done.returncode, 1)
+        self.assertIn("F1: evidence references/NOPE.md does not exist in trail-hike", done.stdout)
+        self.assertIn("F2: evidence manuscript/v99.md#x does not exist in trail-hike", done.stdout)
+        self.assertIn("P1: plugins/storybook-kit/skills/story-workflow/missing.md does not exist in the Kit", done.stdout)
+        example["proposals"][0]["new_file"] = True
+        path = self.root / "elsewhere.json"
+        path.write_text(json.dumps(example), encoding="utf-8")
+        done = run("check", path, "--book", self.book)
+        self.assertNotIn("P1:", done.stdout)
+        self.assertIn("F1: evidence references/NOPE.md", done.stdout)
+        done = run("check", path)
+        self.assertNotIn("F1: evidence references/NOPE.md", done.stdout)
+        self.assertIn("evidence paths were not checked", done.stderr)
+
+    def test_related_books_and_version_events(self):
+        other = self.library / "gull-rock-lullaby"
+        (other / "brief").mkdir(parents=True)
+        (other / "project.json").write_text(json.dumps(
+            {"schema_version": 1, "id": "gull-rock-lullaby", "title": "A Lullaby for Gull Rock", "language": "en"}),
+            encoding="utf-8")
+        data = self.timeline("--no-audit")
+        self.assertEqual([b["id"] for b in data["related_books"]], ["gull-rock-lullaby"])
+        self.assertEqual(data["related_books"][0]["shared"]["title"], ["gull", "rock"])
+        signals = {s["kind"]: s for s in data["signals"]}
+        self.assertEqual(signals["related_book"]["stage"], "intake")
+        self.assertEqual(signals["related_book"]["evidence"], ["../gull-rock-lullaby/project.json"])
+        kinds = {e["kind"] for e in data["events"]}
+        self.assertIn("version:manuscript", kinds)
+        self.assertIn("version:brief", kinds)
+        self.assertNotIn("trail-hike-ru", [b["path"] for b in data["related_books"]])
+
+    def test_audit_that_cannot_run_is_not_a_book_problem(self):
+        sys.path.insert(0, str(SKILL / "scripts"))
+        import retro  # noqa: PLC0415
+
+        original = retro.AUDIT
+        retro.AUDIT = self.root / "broken_audit.py"
+        retro.AUDIT.write_text("raise AttributeError(\"module 'hashlib' has no attribute 'file_digest'\")\n",
+                               encoding="utf-8")
+        try:
+            audit = retro.run_audit(self.book)
+        finally:
+            retro.AUDIT = original
+        self.assertFalse(audit["ran"])
+        self.assertIn("the audit did not run: AttributeError", audit["error"])
+        signals = retro.collect_signals({}, [], [], [], [], audit, [])
+        self.assertNotIn("audit_problems", {s["kind"] for s in signals})
+
     def test_check_reports_problems(self):
         example = json.loads(EXAMPLE.read_text(encoding="utf-8"))
         example["findings"][0]["evidence"] = []
@@ -165,6 +225,7 @@ class RetroTests(unittest.TestCase):
         other = json.loads(EXAMPLE.read_text(encoding="utf-8"))
         other["book"] = "trail-hike-ru"
         other["findings"] = other["findings"][4:]
+        other["findings"][0]["evidence"] = ["project.json"]
         other["proposals"] = other["proposals"][4:]
         (self.library / "trail-hike-ru/retro").mkdir()
         (self.library / "trail-hike-ru/retro/2026-12-21.json").write_text(json.dumps(other), encoding="utf-8")

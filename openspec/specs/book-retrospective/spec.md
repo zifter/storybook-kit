@@ -30,7 +30,7 @@ The retrospective SHALL write only under the book's `retro/` folder and SHALL NO
 
 ### Requirement: Evidence timeline
 
-`story-retro/scripts/retro.py timeline <book>` SHALL print JSON with the book's versioned files per family and language, board and review style choices, every render receipt per job with status, style, creation time and selection, comments with a stage, a time-ordered event list, the audit result, look-alike books in other languages in the same library, and `signals` with stage, kind, count, evidence and note.
+`story-retro/scripts/retro.py timeline <book>` SHALL print JSON with the book's versioned files per family and language, board and review style choices, every render receipt per job with status, style, creation time and selection, comments with a stage, a time-ordered event list, the audit result, look-alike books in other languages (`siblings`), related books (`related_books`), and `signals` with stage, kind, count, evidence and note.
 
 #### Scenario: Seed lessons in the fixture
 
@@ -99,9 +99,50 @@ The skill SHALL ship a worked example, report and summary, for a synthetic fixtu
 
 ### Requirement: Failure patterns name the preventing rule
 
-The retro format's known failure patterns SHALL name, for each pattern, the Kit rule or gate that prevents it, and SHALL include a franchise character requested by name (such as a Pokémon) that must become an original creature. The stage checklist SHALL read the brief check, the concepts and outline, the `checks/` reports and the manuscript approval of books made with the story pipeline.
+The retro format's known failure patterns SHALL name, for each pattern, the Kit rule or gate that prevents it, including a franchise character requested by name, a real-person likeness asked for after the renders, the same face in every scene, and a first attempt abandoned and restarted as another book. The stage checklist SHALL read the brief check, the outline, the `checks/` reports and the approval of books made with the story pipeline.
 
 #### Scenario: Franchise request in a retro
 
 - **WHEN** a retro finds that a requested Pokémon was written into a story
 - **THEN** the known failure patterns point it at the brief's Franchise requests and the story rules R15 and R16
+
+#### Scenario: Likeness asked after the renders
+
+- **WHEN** a retro finds that the owner asked for the family's likeness after the scenes were drawn
+- **THEN** the known failure patterns point it at the brief's Cast and Likeness, story rule R24 and the cast approval
+
+### Requirement: Related books and version events
+
+`retro.py timeline` SHALL list in `related_books` the other books of the library that share the reader, the real place or title and ID words with the book (split translations excluded), with a `related_book` signal at intake, and SHALL add `version:*` events from the modification times of brief, manuscript and scene-spec versions.
+
+#### Scenario: An abandoned first attempt
+
+- **WHEN** the library holds another book whose title shares words with this book's title
+- **THEN** `related_books` lists it with the shared words and a `related_book` signal names `../<book>/project.json`
+
+### Requirement: An audit that cannot run is not a book problem
+
+When the audit prints no `audit passed` or `audit failed` line (for example on an old Python), `retro.py timeline` SHALL report `audit` as `ran: false` with an `error` and no `audit_problems` signal.
+
+#### Scenario: The audit crashes
+
+- **WHEN** the audit exits with a traceback
+- **THEN** the timeline's `audit` is `ran: false` with the error, and no `audit_problems` signal is reported
+
+### Requirement: Summary evidence exists
+
+`retro.py check` SHALL fail when an evidence path (without its `#<id>`) does not exist in the book folder, which is the folder above `retro/` or `--book`, and when a proposal's file does not exist in the Kit unless the proposal sets `new_file: true`. Without a book folder it SHALL say that the evidence was not checked.
+
+#### Scenario: Evidence that does not exist
+
+- **WHEN** a summary inside a book's `retro/` folder cites `references/NOPE.md`
+- **THEN** `check` exits 1 and names the missing path
+
+### Requirement: Private names in saved timelines
+
+The `story-retro` skill SHALL warn that a timeline saved with `--output` can hold private names and SHALL keep them out of the report and the summary.
+
+#### Scenario: Job IDs with first names
+
+- **WHEN** render jobs are named after family members
+- **THEN** the report and the summary leave the names out, and the skill says not to share the saved timeline

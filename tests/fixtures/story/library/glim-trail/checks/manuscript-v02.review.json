@@ -15,6 +15,7 @@
     "R16": {"pass": true, "note": "Glim replaces the requested Pokémon: own name, glowing tail, call 'Glim-glim'; recorded in the brief"},
     "R18": {"pass": true, "note": "fig tree pool, juniper, thyme, red path, sign, tower ruins and oak, bay from references/setting-v01.md"},
     "R20": {"pass": true, "note": "each scene has one action, listed in the outline"},
-    "R22": {"pass": true, "note": "Dad present S01-S03 and implied after; Glim in the pocket at start and end"}
+    "R22": {"pass": true, "note": "Dad present S01-S03 and implied after; Glim in the pocket at start and end"},
+    "R24": {"pass": true, "note": "Lev, Dad and Glim as in the brief's Cast; nobody else appears"}
   }
 }

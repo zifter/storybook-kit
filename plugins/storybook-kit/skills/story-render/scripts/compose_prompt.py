@@ -6,6 +6,16 @@ characters and their states, the world register (time of day, places, props and
 continuity constraints for everything not in the frame) and the selected style.
 """
 
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
+
 import argparse
 import json
 import re

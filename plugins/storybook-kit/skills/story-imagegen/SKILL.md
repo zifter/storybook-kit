@@ -12,8 +12,10 @@ This stage turns planned jobs into images. It does not decide what to draw: the
 Every image waits for the [manuscript approval gate](../story-approve/SKILL.md#3-the-gate):
 before the first call for a book, run
 `python3 <skill-dir>/../story-approve/scripts/approval.py check <book> --primary` and stop
-on a non-zero exit. The style follows the owner's choice from the art book, never a
-default.
+on a non-zero exit. Before the first scene image, also run `approval.py check <book> --cast`:
+the owner approves the turnaround sheets and the height line-up before any scene is
+drawn. The style follows the owner's choice from the art book, never a default. The
+scripts need Python 3.11 or newer (`python3 --version`).
 
 ## 1. Pick the backend for this agent
 

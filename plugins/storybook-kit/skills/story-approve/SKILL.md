@@ -12,7 +12,9 @@ the text was not shown before the images were made). The approval is recorded in
 its read-aloud words, so any later change to the words, by an agent or in Studio,
 makes it stale.
 
-`<skill-dir>` is the folder that holds this SKILL.md.
+`<skill-dir>` is the folder that holds this SKILL.md. Its scripts need Python 3.11 or
+newer (`python3 --version`); on an older one they stop with a message naming a newer
+interpreter to use.
 
 ## 1. Show the full text
 
@@ -55,7 +57,11 @@ It writes:
 
 For a translation, add `--language <tag>`: the approval goes into that entry of
 `translations`. The script warns when there is no check report for the text or the
-report has failed rules; the owner's approval still counts, but say so.
+report has failed rules; the owner's approval still counts, but say so. When the
+owner keeps a result the rules fail (a text a little longer than the read-aloud
+time), record an [owner override](../story-write/references/story-rules.md#owner-overrides)
+in the review file and rerun the report first: the approval then lists the
+overridden rules in `overrides`.
 
 ## 3. The gate
 
@@ -75,7 +81,16 @@ The project audit reports the same: its `approval` section is `approved`,
 `partial`, `missing`, `stale` or `invalid`; a stale or malformed approval fails the
 audit, a missing one warns when render receipts already exist, and
 `audit_project.py --require-approval` fails on any text that is not approved. Run it
-with `--require-approval` before publishing.
+with `--require-approval` before publishing. For a book with translations,
+`--require-approval` fails until every translation is approved in
+[story-translate](../story-translate/SKILL.md): at this stage that is expected. The
+audit also warns when the approval was given over failed rules or owner overrides,
+and when render receipts predate it.
+
+The art book has a second gate for the cast: the owner approves the turnaround
+sheets and the height line-up with `approval.py record --cast` and every scene
+render checks `approval.py check --cast` (see
+[story-artbook](../story-artbook/SKILL.md#cast-turnarounds-and-line-up)).
 
 `text_sha256` covers the title, the scene IDs, headings and image descriptions and
 the paragraphs as read aloud. Character links, HTML comments and line wrapping do

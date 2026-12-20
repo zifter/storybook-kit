@@ -1,6 +1,16 @@
 #!/usr/bin/env python3
 """Compare the active art-book style with the recorded inputs of selected images."""
 
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
+
 import argparse
 import json
 from pathlib import Path, PurePosixPath
@@ -66,26 +76,25 @@ def has_image_container(path):
         return False
     with path.open("rb") as stream:
         header = stream.read(12)
-        match path.suffix.lower():
-            case ".jpg" | ".jpeg":
-                stream.seek(-2, 2)
-                return header.startswith(b"\xff\xd8") and stream.read(2) == b"\xff\xd9"
-            case ".png":
-                stream.seek(-12, 2)
-                return (
-                    header.startswith(b"\x89PNG\r\n\x1a\n")
-                    and stream.read(12)[4:8] == b"IEND"
+        suffix = path.suffix.lower()
+        if suffix in (".jpg", ".jpeg"):
+            stream.seek(-2, 2)
+            return header.startswith(b"\xff\xd8") and stream.read(2) == b"\xff\xd9"
+        if suffix == ".png":
+            stream.seek(-12, 2)
+            return (
+                header.startswith(b"\x89PNG\r\n\x1a\n")
+                and stream.read(12)[4:8] == b"IEND"
+            )
+        if suffix == ".webp":
+            return (
+                header.startswith(b"RIFF")
+                and header[8:12] == b"WEBP"
+                and (
+                    int.from_bytes(header[4:8], "little") + 8 == path.stat().st_size
                 )
-            case ".webp":
-                return (
-                    header.startswith(b"RIFF")
-                    and header[8:12] == b"WEBP"
-                    and (
-                        int.from_bytes(header[4:8], "little") + 8 == path.stat().st_size
-                    )
-                )
-            case _:
-                return True
+            )
+        return True
 
 
 def compare_style(root, target, render):

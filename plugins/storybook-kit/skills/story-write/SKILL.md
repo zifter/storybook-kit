@@ -5,9 +5,10 @@ description: Write an illustrated story manuscript or anchor illustration scenes
 
 # Write the story
 
-Work in the [project format](../story-workflow/references/project.md). Confirm or infer the reader, language, format, and length from the brief. A new story needs a confirmed [brief](../story-brief/SKILL.md), the [setting research](../story-research/SKILL.md) for a real place and a chosen concept and beat sheet from [planning](../story-plan/SKILL.md); if one is missing, do that stage first.
+Work in the [project format](../story-workflow/references/project.md). Take the reader, language, format, length and cast from the confirmed brief; never infer a missing one, ask. A new story needs a confirmed [brief](../story-brief/SKILL.md), the [setting research](../story-research/SKILL.md) for a real place and a chosen concept and beat sheet from [planning](../story-plan/SKILL.md); if one is missing, do that stage first.
 
-`<skill-dir>` is the folder that holds this SKILL.md.
+`<skill-dir>` is the folder that holds this SKILL.md. Its scripts need Python 3.11 or
+newer (`python3 --version`).
 
 ## Draft
 
@@ -29,7 +30,9 @@ Before the owner sees a new draft, review it against every rule. Write your verd
 python3 <skill-dir>/scripts/story_check.py report library/<book-id> --write
 ```
 
-It measures the automatic rules (word count against the target for the language, estimated read-aloud minutes, sentence length for the age, dialogue, refrain, scene headings, names, scene budgets), adds your verdicts, prints the score and writes `checks/manuscript-vNN.json` and `.md`. It exits 1 while any applicable `must` rule fails or has no verdict. Revise as a new manuscript version and check again until it passes; explain any `should` rule you leave failing. Be strict in the verdicts: a rule you cannot quote evidence for has not passed.
+It measures the automatic rules (word count against the target for the language and its 20% margin, estimated read-aloud minutes, sentence length for the age, dialogue, refrain or a short call, scene headings, names, scene budgets), adds your verdicts, prints the score and writes `checks/manuscript-vNN.json` and `.md`. It exits 1 while any applicable `must` rule fails or has no verdict, and lists a malformed review file under `review_problems`. Revise as a new manuscript version and check again until it passes; explain any `should` rule you leave failing. Be strict in the verdicts: a rule you cannot quote evidence for has not passed.
+
+When only a verdict changes (the text is the same), run `report --write` again: it replaces the report for the same manuscript bytes and refuses for a changed text. When the owner keeps a measured result the rules would fail, such as a text a little longer than the read-aloud time, record an [owner override](references/story-rules.md#owner-overrides) in the review file instead of cutting the text.
 
 Then go to the [approval gate](../story-approve/SKILL.md). Do not anchor scenes for illustration, find visual references or render before the manuscript is approved.
 
@@ -41,6 +44,8 @@ In the same pass, build the [world register](../story-workflow/references/world.
 
 Choose moments where the picture adds something the reader can see. For each scene, record the exact anchor and separate placement, a single visible action, what is already known, and any detail reserved for a later reveal. Check the physical continuity of the action and the page turn. Several scenes can share a paragraph.
 
-Write each `scenes/<S>/spec-vNN.md` with three sections the prompt composer reads: `## Render brief` (the framing and the single visible action, in the generator's language), `## Must show` and `## Must not show` (observable bullets, for example `only the wolf's two yellow eyes are visible in the bushes, not the wolf`). Keep the anchor, placement and reader-language notes above them. Plan the cover as its own scene-like asset with room for the title rather than reusing the first spread. Assign a [stable scene ID](../story-workflow/references/project.md#scene-identity-and-reading-order) once and record order separately from the ID.
+Write each `scenes/<S>/spec-vNN.md` with three sections the prompt composer reads: `## Render brief` (the framing and the single visible action, in the generator's language), `## Must show` and `## Must not show` (observable bullets, for example `only the wolf's two yellow eyes are visible in the bushes, not the wolf`).
+
+Give every visible character an explicit emotion and body language taken from the text of that scene, as one `## Must show` bullet each: `- Emotion: Lev — proud; chin up, fists on hips, grinning at Dad` (`Emotion: <name> — <emotion>; <body language>`). Read the emotion from what happens and what is said, not from the character's usual mood, and let it change across the book. Add a `## Must not show` bullet that rules out the default sheet expression, for example `- Lev with the default smile of his turnaround sheet; any expression other than proud`. The audit's `emotions` section checks both. Keep the anchor, placement and reader-language notes above them. Plan the cover as its own scene-like asset with room for the title rather than reusing the first spread. Assign a [stable scene ID](../story-workflow/references/project.md#scene-identity-and-reading-order) once and record order separately from the ID.
 
 Linking character mentions keeps the approval: it covers the read-aloud words, not links, comments or line wrapping. Any change to the words themselves needs a [new approval](../story-approve/SKILL.md#after-approval).

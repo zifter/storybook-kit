@@ -58,8 +58,11 @@ class BriefTests(StoryFixture):
         self.assertEqual(data["reader_age"], 6)
         self.assertEqual(data["languages"], ["en", "ru"])
         self.assertEqual(data["read_aloud_minutes"], [2, 3])
-        self.assertEqual(data["targets"]["en"]["words"], [220, 330])
-        self.assertEqual(data["targets"]["ru"]["words"], [180, 270])
+        self.assertEqual(data["targets"]["en"]["words"], [260, 390])
+        self.assertEqual(data["targets"]["en"]["limit"], [208, 468])
+        self.assertEqual(data["targets"]["ru"]["words"], [210, 315])
+        self.assertEqual(data["likeness"], {"from_photos": False, "people": [], "photos": None})
+        self.assertEqual(data["warnings"], [])
         self.assertEqual(data["applies"], ["always", "bedtime", "franchise", "journey", "real-place"])
         self.assertEqual([n["name"] for n in data["names"]], ["Lev", "Glim", "Dad"])
         self.assertEqual(data["names"][1]["ru"], "Глим")
@@ -71,6 +74,8 @@ class BriefTests(StoryFixture):
         self.assertIn("field not answered: Style reference", data["problems"])
         self.assertTrue(any("Status is not 'confirmed'" in p for p in data["problems"]))
         self.assertIn("3 open question(s) left", data["problems"])
+        self.assertIn("field not answered: Likeness", data["problems"])
+        self.assertTrue(any(p.startswith("Cast: 'maybe' is not an answer") for p in data["problems"]))
 
     def test_missing_field_and_bad_language(self):
         text = (self.book / "brief/v02.md").read_text(encoding="utf-8")
@@ -81,10 +86,18 @@ class BriefTests(StoryFixture):
         self.assertIn("missing field: Tone", data["problems"])
         self.assertTrue(any("'English' is not a BCP 47 tag" in p for p in data["problems"]))
 
+    def test_documented_example_brief_passes(self):
+        text = (SKILLS / "story-brief/references/brief.md").read_text(encoding="utf-8")
+        example = text.split("```markdown\n", 1)[1].split("```", 1)[0]
+        data = story_text.parse_brief(example)
+        self.assertTrue(data["ok"], data["problems"])
+        self.assertTrue(data["likeness"]["from_photos"])
+        self.assertEqual(data["paces"], {"en": 120})
+
     def test_target(self):
         data = self.check("target", "--minutes", "5-7", "--language", "en", "ru", "xx")
-        self.assertEqual(data["en"]["words"], [550, 770])
-        self.assertEqual(data["ru"]["words"], [450, 630])
+        self.assertEqual(data["en"]["words"], [650, 910])
+        self.assertEqual(data["ru"]["words"], [525, 735])
         self.assertEqual(data["xx"]["wpm"], story_text.DEFAULT_WPM)
         data = self.check("--wpm", "120", "target", "--minutes", "4", "--language", "en")
         self.assertEqual(data["en"]["words"], [480, 480])
@@ -151,10 +164,13 @@ class ReportTests(StoryFixture):
         data = self.check("report", self.book)
         self.assertTrue(data["ok"])
         self.assertEqual(data["manuscript"], "manuscript/v02.md")
-        self.assertEqual(data["score"], {"passed": 22, "applicable": 22, "must_failed": [], "should_failed": []})
+        self.assertEqual(data["score"], {"passed": 24, "applicable": 24, "must_failed": [], "should_failed": [],
+                                         "overridden": []})
         self.assertEqual(data["stats"]["words"], 300)
-        self.assertEqual(data["stats"]["minutes"], 2.7)
-        self.assertEqual(data["stats"]["target_words"], [220, 330])
+        self.assertEqual(data["stats"]["minutes"], 2.3)
+        self.assertEqual(data["stats"]["target_words"], [260, 390])
+        self.assertEqual(data["review_problems"], [])
+        self.assertEqual(len(data["text_sha256"]), 64)
         self.assertEqual(data["stats"]["refrains"], ["step by step stone by stone"])
         status = {rule["id"]: rule["status"] for rule in data["rules"]}
         self.assertEqual(status["R17"], "n/a")
@@ -193,8 +209,19 @@ class ReportTests(StoryFixture):
         data = self.check("report", self.book, "--write")
         self.assertEqual(data["written"], ["checks/manuscript-v02.json", "checks/manuscript-v02.md"])
         markdown = (self.book / "checks/manuscript-v02.md").read_text(encoding="utf-8")
-        self.assertIn("Score: 22/22 rules passed", markdown)
-        self.assertIn("Read-aloud: about 2.7 min", markdown)
+        self.assertIn("Score: 24/24 rules passed", markdown)
+        self.assertIn("Read-aloud: about 2.3 min", markdown)
+        # Same text, a changed verdict: the report is replaced.
+        review = self.book / "checks/manuscript-v02.review.json"
+        data = json.loads(review.read_text(encoding="utf-8"))
+        data["verdicts"]["R09"] = {"pass": False, "note": "S02 is flat"}
+        review.write_text(json.dumps(data), encoding="utf-8")
+        again = self.check("report", self.book, "--write")
+        self.assertTrue(again["replaced"])
+        self.assertIn("should failed: R09", (self.book / "checks/manuscript-v02.md").read_text(encoding="utf-8"))
+        # A changed text: refused.
+        path = self.book / "manuscript/v02.md"
+        path.write_text(path.read_text(encoding="utf-8") + "\nOne more line.\n", encoding="utf-8")
         again = run(CHECK, "report", self.book, "--write")
         self.assertEqual(again.returncode, 1)
         self.assertIn("never overwritten", again.stderr)
@@ -202,11 +229,23 @@ class ReportTests(StoryFixture):
     def test_outline(self):
         data = self.check("outline", self.book)
         self.assertEqual(data["total_words"], 295)
+        self.assertIsNone(data["cover"])
+        self.assertIn("no Cover row: plan the cover as its own row", data["warnings"])
         self.assertEqual([row["scene"] for row in data["rows"]], ["S01", "S02", "S03", "S04", "S05", "S06"])
         path = self.book / "plan/outline-v01.md"
         path.write_text(path.read_text(encoding="utf-8").replace("| 55 |", "| 255 |"), encoding="utf-8")
         data = self.check("outline", self.book, ok=False)
-        self.assertIn("budget 495 words is outside the target 220-330", data["problems"])
+        self.assertIn("budget 495 words is outside the target 260-390 by more than 20% (208-468)", data["problems"])
+        path.write_text(path.read_text(encoding="utf-8").replace("| 255 |", "| 155 |")
+                        .replace("| --- |\n", "| --- |\n| Cover | 0 | Title page | Lev on the path | 0 |\n", 1),
+                        encoding="utf-8")
+        data = self.check("outline", self.book)
+        self.assertEqual(data["total_words"], 395)
+        self.assertIn("over by 5 words", data["warnings"][0])
+        self.assertEqual(data["cover"]["visible_action"], "Lev on the path")
+        path.write_text(path.read_text(encoding="utf-8").replace("| S02 |", "| two |"), encoding="utf-8")
+        data = self.check("outline", self.book, ok=False)
+        self.assertIn("row 3 (scene 'two'): scene must be an ID such as S01, or 'Cover'", data["problems"])
 
     def test_errors(self):
         done = run(CHECK, "report", self.root / "missing")
@@ -222,7 +261,7 @@ class TranslationTests(StoryFixture):
         data = self.check("translation", self.book, "--language", "ru")
         self.assertTrue(data["ok"], data["problems"])
         self.assertEqual(data["words"], 232)
-        self.assertEqual(data["target_words"], [180, 270])
+        self.assertEqual(data["target_words"], [210, 315])
         self.assertEqual(data["names"][2], {"name": "Dad", "form": "папа", "primary_scenes": ["S01", "S03"],
                                             "scenes": ["S01", "S03"]})
         written = self.check("translation", self.book, "--language", "ru", "--write")["written"]

@@ -16,6 +16,15 @@ The confirmed [brief](../story-brief/references/brief.md) lists something other
 than `none` under Real places. Research every named place the story visits. For an
 invented place, skip this stage.
 
+## Identify the place first
+
+Several places can share a name (two trails called after the same goddess on one
+island). Before collecting, search the name and, when sources show more than one
+place, ask the owner which: a map pin, the start point, the district. Write the
+answer in the `Place` line (where it is, where the route starts) and the other
+places of that name in `Not here`. Never copy a place from the Kit's examples: they
+are invented.
+
 ## Collect
 
 Use the sources the session can reach: the owner's photos and words first, then
@@ -34,7 +43,9 @@ well-known travel descriptions. Collect only what a child would see, hear or fee
 - **Not here**: things that would be wrong in this place (a pine forest at night,
   snow, a river). This list prevents the generic setting.
 
-Record each source by title and URL, or "owner's photo"/"owner's words". If a fact
+Record each source by title and URL, or "owner's photo"/"owner's words", one bullet
+each under `## Sources`. The owner's photos of the place are listed first; store them
+in the book only if the owner agrees and no person can be recognised in them. If a fact
 cannot be confirmed, mark it `unverified` or leave it out; never fill a gap with a
 generic landscape. If the sources are not reachable, ask the owner for photos or a
 description before writing.
@@ -42,11 +53,19 @@ description before writing.
 ## Write
 
 Write `references/setting-vNN.md` (the next free number; never overwrite) with the
-sections above, `## Sources`, and `## Use in the story`: which details belong to
-which planned stage of the story. Point `artifacts.setting` in `project.json` at it.
-Add the place to the [world register](../story-workflow/references/world.md) when
-scenes exist. The art-book and reference stages later reuse this file for the
-visual references of the place.
+sections above as `- **Place:** ...` lines (or `## Place` sections), `## Sources`,
+and `## Use in the story`: which details belong to which planned stage of the story.
+Point `artifacts.setting` in `project.json` at it, then check it:
+
+```sh
+python3 <skill-dir>/../story-write/scripts/story_check.py setting library/<book-id>
+```
+
+It fails when a section is empty or missing, `## Sources` lists nothing, or there is
+no `## Use in the story`. (`<skill-dir>` is the folder that holds this SKILL.md; the
+script needs Python 3.11 or newer.) The world register (stage 7, after approval)
+adds the place when scenes are anchored; the art-book and reference stages reuse
+this file for the visual references of the place.
 
 The story rules check the result: [R18](../story-write/references/story-rules.md)
 requires that the scenes use these details and contradict none of them.

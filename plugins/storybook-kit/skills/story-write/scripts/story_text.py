@@ -4,29 +4,38 @@ Words, sentences, read-aloud time, scenes, names, and the parsers for the brief
 and the outline. Standard library only; imported by story_check.py.
 """
 
+import datetime
 import difflib
+import hashlib
 import json
 import re
 from pathlib import Path
 
 RULES = Path(__file__).resolve().parents[1] / "references/story-rules.json"
 
-# Read-aloud pace to a child, in words per minute: a slow, expressive reading with
-# pauses for pictures. Estimates; every command accepts --wpm to override them.
+# Read-aloud pace in words per minute: a parent reading a picture book aloud to a
+# child of about five, calmly, with page turns and a look at each picture. Calibrated
+# on an owner-approved 5-10 minute Russian bedtime story of about 1,070 words; the
+# other languages keep the same time for the same story. Estimates: the brief's
+# Read-aloud pace (measured with the owner) or --wpm overrides them.
 READ_ALOUD_WPM = {
-    "en": 110,
-    "ru": 90,
-    "uk": 90,
-    "be": 90,
-    "pl": 90,
-    "cs": 90,
-    "de": 95,
-    "fr": 110,
-    "es": 115,
-    "it": 110,
-    "pt": 110,
+    "en": 130,
+    "ru": 105,
+    "uk": 105,
+    "be": 105,
+    "pl": 105,
+    "cs": 105,
+    "de": 115,
+    "fr": 130,
+    "es": 135,
+    "it": 130,
+    "pt": 130,
 }
-DEFAULT_WPM = 100
+DEFAULT_WPM = 120
+
+# R02 fails only when the word count is more than this share outside the target
+# range; inside that margin R25 (a `should` rule) reports the difference.
+LENGTH_TOLERANCE = 0.2
 
 # Sentence length limits by the youngest reader age: (age up to, average, maximum).
 SENTENCE_LIMITS = ((3, 8, 12), (5, 10, 16), (7, 12, 20), (9, 14, 25), (18, 18, 35))
@@ -55,6 +64,8 @@ BRIEF_FIELDS = (
     "Plot type",
     "Real places",
     "Real people",
+    "Cast",
+    "Likeness",
     "Companions",
     "Franchise requests",
     "Tone",
@@ -62,12 +73,25 @@ BRIEF_FIELDS = (
     "Names",
     "Style reference",
 )
-BRIEF_OPTIONAL = ("Retelling source", "Notes")
+BRIEF_OPTIONAL = ("Read-aloud pace", "Retelling source", "Notes")
 UNKNOWN = {"", "?", "??", "tbd", "todo", "unknown", "ask", "to ask", "not asked", "-", "—"}
-NONE = {"none", "no", "n/a", "nothing", "нет"}
+# An answer that is still open, in English or Russian ("will ask later", "уточню").
+OPEN_ANSWER = re.compile(
+    r"\b(?:later|tbd|todo|not (?:yet )?(?:decided|known|asked|sure)|undecided)\b|"
+    r"позже|потом|уточн|спрош|не решил|не знаю",
+    re.IGNORECASE,
+)
+NONE = {"none", "no", "n/a", "nothing", "нет", "ничего", "никого"}
+LEADING_NONE = re.compile(r"^(?:none|no|n/a|nothing|нет|ничего|никого)(?:$|[\s.,;:!(—–-])", re.IGNORECASE)
+MAYBE = re.compile(r"\bmaybe\b|\bperhaps\b|\bpossibly\b|\bmight\b|может быть|возможно|\?", re.IGNORECASE)
 BRIEF_FIELD = re.compile(r"^\s*[-*]\s+\*\*(?P<name>[^*]+?):\*\*\s*(?P<value>.*?)\s*$", re.MULTILINE)
 BRIEF_STATUS = re.compile(r"^Status:\s*(?P<status>[A-Za-z-]+)(?P<rest>.*)$", re.MULTILINE)
-MINUTES = re.compile(r"(\d+(?:\.\d+)?)(?:\s*[-–]\s*(\d+(?:\.\d+)?))?\s*min")
+MINUTES = re.compile(r"(\d+(?:[.,]\d+)?)(?:\s*[-–—]\s*(\d+(?:[.,]\d+)?))?\s*(?:min|мин|хв)", re.IGNORECASE)
+PACE = re.compile(r"(?:(?P<language>[a-z]{2,3}(?:-[A-Za-z0-9]+)*)\s*[:=]?\s*)?(?P<wpm>\d{2,3})\b")
+AGENT_CHOICE = re.compile(r"agent'?s choice|your choice|you choose|на ваш выбор|на выбор агента", re.IGNORECASE)
+PHOTOS = re.compile(r"photo|фото", re.IGNORECASE)
+GENERIC = re.compile(r"^(?:generic|invented|none|no|нет|обобщ|придуман)", re.IGNORECASE)
+AGREED = re.compile(r"agree|told|accepted|knows|согласил|знает|сказали|предупрежд", re.IGNORECASE)
 
 CONDITIONS = {
     "journey": re.compile(
@@ -76,17 +100,53 @@ CONDITIONS = {
         re.IGNORECASE,
     ),
     "bedtime": re.compile(
-        r"bedtime|lullaby|sleep|перед сном|"
+        r"bedtime|lullaby|sleep|night-time|перед сном|на ночь|\bсон\b|\bсна\b|засыпа|"
         r"колыбел",
         re.IGNORECASE,
     ),
 }
+# "not a lullaby", "не колыбельная": a negated word does not apply a condition.
+NEGATED = re.compile(
+    r"\b(?:not|no|never|nor|without)\s+(?:a\s+|an\s+|the\s+)?[\w-]+|"
+    r"(?<!\w)(?:не|без|никакой|никакая|никаких)\s+[\w-]+",
+    re.IGNORECASE,
+)
 
 
-def wpm_for(language, override=None):
+def wpm_for(language, override=None, paces=None):
+    """Words per minute: --wpm, then the brief's Read-aloud pace, then the table."""
     if override:
         return override
-    return READ_ALOUD_WPM.get((language or "").split("-")[0], DEFAULT_WPM)
+    base = (language or "").split("-")[0]
+    for key in (language, base, ""):
+        if paces and key in paces:
+            return paces[key]
+    return READ_ALOUD_WPM.get(base, DEFAULT_WPM)
+
+
+def parse_pace(value):
+    """``110`` or ``ru 105, en 130`` -> {"": 110} or {"ru": 105, "en": 130}."""
+    paces = {}
+    for match in PACE.finditer(value or ""):
+        wpm = int(match["wpm"])
+        if 40 <= wpm <= 300:
+            paces[match["language"] or ""] = wpm
+    return paces
+
+
+def length_band(target_words, tolerance=LENGTH_TOLERANCE):
+    low, high = target_words
+    return [round(low * (1 - tolerance)), round(high * (1 + tolerance))]
+
+
+def length_note(count, target_words, wpm):
+    """'over by 24 words (about 0.2 min)', or '' inside the range."""
+    low, high = target_words
+    if count > high:
+        return f"over by {count - high} words (about {minutes(count - high, wpm):g} min)"
+    if count < low:
+        return f"under by {low - count} words (about {minutes(low - count, wpm):g} min)"
+    return ""
 
 
 def words(text):
@@ -108,6 +168,14 @@ def target_words(minutes_range, wpm):
 
 def read_aloud_text(line):
     return LINK.sub(r"\1", line).replace("**", "").replace("__", "")
+
+
+def words_digest(text):
+    """SHA-256 of the read-aloud words: title, scene IDs, headings, image descriptions
+    and paragraphs. Character links, comments and line wrapping do not change it."""
+    book = parse_manuscript(text)
+    normal = json.dumps(book, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
+    return hashlib.sha256(normal.encode("utf-8")).hexdigest()
 
 
 def parse_manuscript(text):
@@ -167,6 +235,19 @@ def is_dialogue(paragraph):
     return bool(QUOTED.search(paragraph) or DASH_LINE.match(paragraph))
 
 
+def calls(scenes, times=3, longest=3):
+    """Short calls or sounds the child can join in: a sentence of 1-3 words, such as
+    "Glim-glim!", repeated in ``times`` scenes or more."""
+    where = {}
+    for scene in scenes:
+        for paragraph in scene["paragraphs"]:
+            for match in SENTENCE.finditer(paragraph):
+                tokens = [word.lower() for word in words(match[0])]
+                if 1 <= len(tokens) <= longest:
+                    where.setdefault(" ".join(tokens), set()).add(scene["id"])
+    return sorted(phrase for phrase, found in where.items() if len(found) >= times)
+
+
 def refrains(scenes, times=3, shortest=4, longest=10):
     """The longest phrases of 4+ words repeated ``times`` or more, in two scenes or more."""
     found = []
@@ -221,6 +302,7 @@ def stats(text, language, age=None, wpm=None):
         "sentences_over_maximum": sum(length > limits["maximum"] for length in lengths),
         "dialogue_paragraphs": sum(is_dialogue(p) for p in paragraphs),
         "refrains": refrains(book["scenes"])[:5],
+        "calls": calls(book["scenes"])[:5],
         "scenes": [
             {
                 "id": scene["id"],
@@ -249,7 +331,7 @@ def sentences_ok(data):
 def parse_names(value):
     """``Lev (ru: Лёва); Glim (ru: Глим)`` -> [{"name": "Lev", "ru": "Лёва"}, ...]."""
     names = []
-    if not value or value.strip().lower() in NONE:
+    if not value or is_none(value):
         return names
     for part in value.split(";"):
         match = re.fullmatch(r"\s*(?P<name>[^()]+?)\s*(?:\((?P<forms>[^)]*)\))?\s*", part)
@@ -279,40 +361,93 @@ def name_form(token, name, language):
     return token.startswith(stem) and len(rest) <= 3 and (not rest or rest[0].lower() in VOWELS)
 
 
-def capitalized(paragraphs):
+OPENERS = set("\"'«“„‘‹([—–-:")
+
+
+def scene_texts(scene):
+    """The image description and the paragraphs of a scene: everything a name can be in."""
+    return [text for text in [scene.get("image", "")] + scene["paragraphs"] if text]
+
+
+def capitalized(texts):
+    """Capitalized words with ``initial`` True when they open a sentence or a quote,
+    where any word is capitalized."""
     found = []
-    for paragraph in paragraphs:
-        for word in words(paragraph):
-            if word[0].isupper():
-                found.append(word)
+    for text in texts:
+        for sentence in SENTENCE.finditer(text):
+            previous = None
+            for match in WORD.finditer(sentence[0]):
+                word = match[0]
+                gap = sentence[0][previous:match.start()] if previous is not None else ""
+                initial = previous is None or any(char in OPENERS for char in gap)
+                previous = match.end()
+                if word[0].isupper():
+                    found.append((word, initial))
     return found
 
 
-def name_report(scenes, names, language):
-    """Where each canonical name occurs per scene, and capitalized look-alike variants."""
+def is_form_of_any(token, names, language):
+    return any(name_form(token.lower(), name.split()[0].lower(), language) for name in names)
+
+
+def similar(token, name):
+    return len(token) >= 3 and difflib.SequenceMatcher(None, token.lower(), name.lower()).ratio() >= 0.75
+
+
+def name_report(scenes, names, language, known=()):
+    """Where each canonical name occurs per scene, capitalized look-alike variants, and
+    recurring names that are not in ``names``.
+
+    A look-alike that only opens sentences and occurs once ("Dead end?" for Dad) is a
+    ``possible_variant``, not a variant. ``known`` adds words that are not character
+    names but may be capitalized (places from the brief, register aliases).
+    """
     canonical = [entry for entry in names if entry]
     occurrences = {entry: [] for entry in canonical}
-    variants = []
+    tokens = {}
     for scene in scenes:
-        every = [word.lower() for p in scene["paragraphs"] for word in words(p)]
+        every = [word.lower() for text in scene_texts(scene) for word in words(text)]
         for name in canonical:
             first = name.split()[0].lower()
             if any(name_form(token, first, language) for token in every):
                 occurrences[name].append(scene["id"])
-        for token in capitalized(scene["paragraphs"]):
-            if any(name_form(token.lower(), n.split()[0].lower(), language) for n in canonical):
-                continue
-            for name in canonical:
-                if not name[0].isupper():
-                    continue
-                ratio = difflib.SequenceMatcher(None, token.lower(), name.lower()).ratio()
-                if len(token) >= 3 and ratio >= 0.75:
-                    variants.append({"scene": scene["id"], "found": token, "expected": name})
-    unique = []
-    for variant in variants:
-        if variant not in unique:
-            unique.append(variant)
-    return {"scenes": occurrences, "variants": unique}
+        for token, initial in capitalized(scene_texts(scene)):
+            entry = tokens.setdefault(token, {"scenes": [], "count": 0, "inside": 0})
+            entry["count"] += 1
+            entry["inside"] += not initial
+            if scene["id"] not in entry["scenes"]:
+                entry["scenes"].append(scene["id"])
+    variants, possible, unlisted = [], [], []
+    known_words = [word for text in known for word in words(text) if word[0].isupper()]
+    for token, entry in tokens.items():
+        if is_form_of_any(token, canonical, language):
+            continue
+        expected = next((n for n in canonical if n[0].isupper() and similar(token, n)), None)
+        if expected:
+            certain = entry["inside"] or entry["count"] >= 2
+            for scene in entry["scenes"]:
+                (variants if certain else possible).append(
+                    {"scene": scene, "found": token, "expected": expected})
+            continue
+        if entry["inside"] and len(token) >= 3 and len(entry["scenes"]) >= 2 and not is_form_of_any(
+            token, known_words, language
+        ):
+            unlisted.append({"name": token, "scenes": entry["scenes"], "count": entry["count"]})
+    # A rare spelling of a recurring unlisted name ("Шуршанчик" once, "Шуршунчик" often).
+    for rare in list(tokens):
+        if is_form_of_any(rare, canonical + known_words, language):
+            continue
+        for item in unlisted:
+            common = item["name"]
+            if (rare != common and tokens[rare]["count"] < item["count"]
+                    and not name_form(rare.lower(), common.lower(), language) and similar(rare, common)):
+                for scene in tokens[rare]["scenes"]:
+                    variants.append({"scene": scene, "found": rare, "expected": common})
+    order = {scene["id"]: index for index, scene in enumerate(scenes)}
+    variants.sort(key=lambda v: (order.get(v["scene"], 0), v["found"]))
+    possible.sort(key=lambda v: (order.get(v["scene"], 0), v["found"]))
+    unlisted = [u for u in unlisted if not any(v["found"] == u["name"] for v in variants)]
+    return {"scenes": occurrences, "variants": variants, "possible_variants": possible, "unlisted": unlisted}
 
 
 # Brief ---------------------------------------------------------------------
@@ -320,7 +455,21 @@ def name_report(scenes, names, language):
 
 def unknown(value):
     text = (value or "").strip().lower()
-    return text in UNKNOWN or text.startswith(("?", "tbd", "todo", "ask "))
+    return (
+        text in UNKNOWN
+        or text.startswith(("?", "tbd", "todo", "ask "))
+        or bool(OPEN_ANSWER.search(text))
+    )
+
+
+def is_none(value):
+    """``none``, ``None.``, ``none (invented trail)``, ``нет, ...``."""
+    text = (value or "").strip()
+    return text.lower() in NONE or bool(LEADING_NONE.match(text))
+
+
+def without_negations(text):
+    return NEGATED.sub(" ", text or "")
 
 
 def parse_languages(value):
@@ -333,14 +482,53 @@ def parse_minutes(value):
     match = MINUTES.search(value or "")
     if not match:
         return None
-    low = float(match[1])
-    high = float(match[2]) if match[2] else low
+    low = float(match[1].replace(",", "."))
+    high = float(match[2].replace(",", ".")) if match[2] else low
     return [low, high] if low <= high else None
 
 
 def parse_age(value):
-    match = re.search(r"\b(\d{1,2})\b", value or "")
-    return int(match[1]) if match and int(match[1]) <= 18 else None
+    """The youngest reader's age: ``Mia, 6, and Leo, 3`` -> 3."""
+    ages = [int(number) for number in re.findall(r"(?<![\d.])(\d{1,2})(?![\d.])", value or "")]
+    ages = [age for age in ages if age <= 18]
+    return min(ages) if ages else None
+
+
+def parse_likeness(value):
+    """``generic`` or ``from photos: Mia, Dad; photos: <where they are kept>``."""
+    text = (value or "").strip()
+    if not text or unknown(text):
+        return None
+    if GENERIC.match(text) and not PHOTOS.search(text.split(";")[0]):
+        return {"from_photos": False, "people": [], "photos": None}
+    head, _, rest = text.partition(";")
+    people = head.split(":", 1)[1] if ":" in head else ""
+    where = re.search(r"(?:photos|фото)\s*:\s*(?P<where>.+)$", rest, re.IGNORECASE)
+    return {
+        "from_photos": bool(PHOTOS.search(text)),
+        "people": [p.strip() for p in re.split(r"[,;]|\band\b|\bи\b", people) if p.strip()],
+        "photos": where["where"].strip() if where else None,
+    }
+
+
+def likeness_problems(likeness, cast):
+    problems = []
+    if likeness is None or not likeness["from_photos"]:
+        return problems
+    if not likeness["people"]:
+        problems.append("Likeness: say who is drawn from photos ('from photos: Mia, Dad; photos: ...')")
+    if not likeness["photos"]:
+        problems.append("Likeness: say where the private photos are kept ('; photos: <place outside the repository>')")
+    elif re.match(r"^(?!~|/|[A-Za-z]:|\$)[\w.-]+/", likeness["photos"]) or re.search(
+        r"(?:^|/)(?:library|references|artbook|characters)/", likeness["photos"]
+    ):
+        problems.append("Likeness: keep the private photos outside the book folder and the repository; "
+                        "record where they are, not a path inside the book")
+    lowered = (cast or "").lower()
+    for person in likeness["people"]:
+        if person.lower() not in lowered:
+            problems.append(f"Likeness: {person} is not in the Cast")
+    return problems
 
 
 def section(text, title):
@@ -358,14 +546,21 @@ def parse_brief(text, wpm=None):
     open_fields = [name for name in BRIEF_FIELDS if name in fields and unknown(fields[name])]
     problems += [f"missing field: {name}" for name in missing]
     problems += [f"field not answered: {name}" for name in open_fields]
+    warnings = []
     state = status["status"].lower() if status else None
     if state != "confirmed":
         problems.append("Status is not 'confirmed': confirm the brief with the owner before writing")
+    else:
+        date = re.search(r"\d{4}-\d{2}-\d{2}", status["rest"])
+        try:
+            datetime.date.fromisoformat(date[0] if date else "")
+        except ValueError:
+            problems.append("Status: 'confirmed' needs the date as YYYY-MM-DD, for example 'confirmed 2026-12-20'")
     questions = section(text, "Open questions")
     open_questions = [
         line.strip()[1:].strip()
         for line in (questions or "").splitlines()
-        if line.strip().startswith(("-", "*")) and line.strip()[1:].strip().lower() not in NONE
+        if line.strip().startswith(("-", "*")) and not is_none(line.strip()[1:].strip())
     ]
     if open_questions:
         problems.append(f"{len(open_questions)} open question(s) left")
@@ -381,11 +576,26 @@ def parse_brief(text, wpm=None):
     span = parse_minutes(fields.get("Read-aloud time"))
     if "Read-aloud time" in fields and not unknown(fields["Read-aloud time"]) and span is None:
         problems.append("Read-aloud time: expected minutes, for example '5-7 minutes'")
+    paces = parse_pace(fields.get("Read-aloud pace"))
+    if fields.get("Read-aloud pace") and not paces:
+        problems.append("Read-aloud pace: expected words per minute, for example '110' or 'ru 105, en 130'")
+    style = fields.get("Style reference", "")
+    if AGENT_CHOICE.search(style) and not re.search(r"owner|владел|родител", style, re.IGNORECASE):
+        problems.append("Style reference: the agent never chooses the style alone; record the owner's "
+                        "reference or 'propose options and ask', or that the owner left the choice to you")
+    cast = fields.get("Cast", "")
+    if cast and not unknown(cast) and MAYBE.search(cast):
+        problems.append("Cast: 'maybe' is not an answer; ask who is in the story and list everyone")
+    likeness = parse_likeness(fields.get("Likeness"))
+    problems += likeness_problems(likeness, cast)
+    franchise = fields.get("Franchise requests", "")
+    if franchise and not unknown(franchise) and not is_none(franchise) and not AGREED.search(franchise):
+        warnings.append("Franchise requests: record that the owner was told about the original creature and agreed")
     applies = {"always"}
-    plot = fields.get("Plot type", "") + " " + fields.get("Genre", "")
+    plot = without_negations(fields.get("Plot type", "") + " " + fields.get("Genre", ""))
     if CONDITIONS["journey"].search(plot):
         applies.add("journey")
-    if CONDITIONS["bedtime"].search(fields.get("Occasion", "") + " " + plot):
+    if CONDITIONS["bedtime"].search(without_negations(fields.get("Occasion", "")) + " " + plot):
         applies.add("bedtime")
     for key, condition in (
         ("Real places", "real-place"),
@@ -393,13 +603,15 @@ def parse_brief(text, wpm=None):
         ("Retelling source", "retelling"),
     ):
         value = fields.get(key, "")
-        if value.strip() and not unknown(value) and value.strip().lower() not in NONE:
+        if value.strip() and not unknown(value) and not is_none(value):
             applies.add(condition)
     targets = {}
     if span:
         for language in languages:
-            pace = wpm_for(language, wpm)
-            targets[language] = {"wpm": pace, "minutes": span, "words": target_words(span, pace)}
+            pace = wpm_for(language, wpm, paces)
+            words_range = target_words(span, pace)
+            targets[language] = {"wpm": pace, "minutes": span, "words": words_range,
+                                 "limit": length_band(words_range)}
     return {
         "status": state,
         "fields": fields,
@@ -411,8 +623,11 @@ def parse_brief(text, wpm=None):
         "read_aloud_minutes": span,
         "targets": targets,
         "names": parse_names(fields.get("Names")),
+        "paces": paces,
+        "likeness": likeness,
         "applies": sorted(applies),
         "problems": problems,
+        "warnings": warnings,
         "ok": not problems,
     }
 
@@ -450,10 +665,15 @@ def parse_outline(text):
         return {"rows": [], "problems": problems}
     seen = set()
     result = []
-    for row in rows:
+    cover = None
+    for number, row in enumerate(rows, 1):
         scene = row.get("scene", "")
+        if scene.lower() in ("cover", "обложка"):
+            cover = {"page": row.get(page, ""), "beat": row.get("beat", ""),
+                     "visible_action": row.get("visible action", "")}
+            continue
         if not re.fullmatch(r"S[0-9]+", scene):
-            problems.append(f"row {row}: scene must be an ID such as S01")
+            problems.append(f"row {number} (scene {scene!r}): scene must be an ID such as S01, or 'Cover'")
             continue
         if scene in seen:
             problems.append(f"{scene}: listed twice")
@@ -474,7 +694,31 @@ def parse_outline(text):
                 "words": int(budget),
             }
         )
-    return {"rows": result, "problems": problems}
+    return {"rows": result, "cover": cover, "problems": problems}
+
+
+# Setting research ----------------------------------------------------------
+
+SETTING_SECTIONS = ("Place", "Terrain", "Plants", "Landmarks", "Animals", "Light", "Not here")
+
+
+def parse_setting(text):
+    """Check a references/setting-vNN.md: every section, a source, a 'Not here' list."""
+    found = {}
+    for name in SETTING_SECTIONS:
+        field = re.search(rf"^\s*[-*]\s+\*\*{re.escape(name)}[^*]*?:\*\*\s*(?P<value>.*)$", text,
+                          re.MULTILINE | re.IGNORECASE)
+        body = section(text, name) if field is None else field["value"]
+        found[name] = (body or "").strip()
+    problems = [f"missing section: {name}" for name, value in found.items() if not value]
+    sources = section(text, "Sources") or ""
+    count = len([line for line in sources.splitlines() if line.strip().startswith(("-", "*"))])
+    if not count:
+        problems.append("## Sources lists no source (a title and URL, or \"owner's photo\")")
+    if section(text, "Use in the story") is None:
+        problems.append("missing section: ## Use in the story")
+    return {"sections": sorted(n for n, v in found.items() if v), "sources": count,
+            "problems": problems, "ok": not problems}
 
 
 def load_rules():

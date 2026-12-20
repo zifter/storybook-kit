@@ -3,7 +3,7 @@
 ## A. The leader of the trail (chosen)
 
 - **Logline:** Six-year-old Lev wants to see the whole bay from the top of the
-  Aphrodite trail, and leads Dad and his tiny friend Glim there himself.
+  Fig Pool trail, and leads Dad and his tiny friend Glim there himself.
 - **Hero goal:** reach the lookout at the top.
 - **Key beats:** fig tree pool; climb through juniper; the fork and the sign; Glim
   gets tired at the tower; the top; the way home.

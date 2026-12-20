@@ -46,9 +46,16 @@ the board using the actual project images.
   style are optional. A style link refers to a style card in the same board. In a
   scene card, include the manuscript scene ID in the title. For generated cards,
   track the actual style revision in the [render inventory](style-dependencies.md).
-- A `character` card shows one named character with a dedicated image and stable ID.
-  Link character cards from the [character register](characters.md). Put group
-  compositions and relative scale in a separate `scene` card.
+- A `character` card shows one named character with a dedicated image and stable ID:
+  its turnaround sheet (front, three-quarter left and right, profile, back and a face
+  close-up). Link character cards from the [character register](characters.md). Put
+  group compositions and relative scale in a separate `scene` card; the height
+  line-up of the cast is the `scene` card with the id `lineup`. A main character's
+  expression sheet (eight to ten labelled emotions, on-model) is a `character` card
+  with the id `<character>-expressions`.
+- `approval.py record --cast` hashes the images of every `character` card and the
+  `lineup` card of the active board into `cast_approval` in `project.json`;
+  `approval.py check --cast` reports `approved`, `missing`, `stale` or `invalid`.
 - Add a new board version when replacing a reviewed image or revising its visual
   direction. Preserve the prior board and recorded inputs. A draft can have no cards.
 - Omit `selected_style` while the choice is open. Write it only when the direction was

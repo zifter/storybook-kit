@@ -20,7 +20,7 @@
       "id": "F2",
       "stage": "references",
       "title": "A generic pine forest instead of the real trail",
-      "what_happened": "Manuscript v02 and references v01 set the hike in a pine forest. The owner meant Genesis Aphrodite's Trail on the Akamas peninsula, Cyprus: limestone, scrub and a sea view.",
+      "what_happened": "Manuscript v02 and references v01 set the hike in a pine forest. The owner meant the Gull Rock Trail on Cape Lumen (an invented coast): limestone, scrub and a sea view.",
       "evidence": ["manuscript/v02.md", "references/v01.md", "studio/comments.json#m2", "references/v02.md", "manuscript/v03.md"],
       "root_cause": "No step asks whether the setting is a real place; story-references only collects references for what the text already says, so an invented setting was never checked.",
       "cost": {"rewrites": 1, "regenerations": 0, "note": "references and manuscript revised; the forest renders are counted under F3"},

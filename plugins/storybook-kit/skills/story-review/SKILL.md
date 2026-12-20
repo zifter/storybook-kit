@@ -20,6 +20,20 @@ book to a catalog such as Libra to also require all of them. Its `translations`
 section checks every language of a translated book: a valid, distinct language
 tag, a title, a manuscript with the primary scene IDs in the same order, the
 translation's own registers, and with `--require-catalog` its summary.
+Its `emotions` section reads the latest spec of every scene with visible characters
+in the character register: it warns when a visible character has no
+`Emotion: <name> — <emotion>; <body language>` line in Must show or no body language,
+when Must not show does not rule out the default sheet expression, and when one
+expression fills more than half of a character's (or the book's) scene emotions
+across four scenes or more. `--require-emotions` makes these problems; use it before a
+full series. In the image review, check that each character's face and body show the
+spec's emotion, not the turnaround sheet's, and look at the contact sheet for the same
+face repeated scene after scene.
+Its `approval` section warns when the approval was given over failed rules or owner
+overrides, when render receipts predate the approval, and when the cast approval
+(turnaround sheets and line-up) is stale. The audit and the other scripts need
+Python 3.11 or newer (`python3 --version`); an older Python stops with a message, not
+a traceback.
 The full JSON report is the default (`--json`); `--quiet` prints only a summary
 line (`audit passed: 0 problems` or `audit failed: N problems`) and one
 `<section>: <problem>` line per problem, with the same exit code.

@@ -1,12 +1,21 @@
 #!/usr/bin/env python3
-"""Audit a book's character links, interaction evidence, catalog fields, translations, manuscript approval, and exact image copies."""
+"""Audit a book's character links, interaction evidence, catalog fields, translations, manuscript approval, character emotions in the scene specs, and exact image copies."""
+
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
 
 import argparse
 import base64
 import hashlib
 import json
 import re
-import sys
 from collections import defaultdict
 from pathlib import Path
 
@@ -456,12 +465,98 @@ def audit_world(root, project):
     return report
 
 
+SPEC_VERSION = re.compile(r"^spec-v([0-9]+)\.md$")
+SPEC_SECTION = re.compile(r"^## +(.+?)\s*$", re.MULTILINE)
+# "- Emotion: Lev — proud; chin up, fists on hips" in a spec's ## Must show.
+EMOTION = re.compile(
+    r"^(?:emotion|эмоция)\s*:\s*(?P<who>[^—–:;]+?)\s*[—–:]\s*(?P<emotion>[^;]+?)\s*(?:;\s*(?P<body>.+))?$",
+    re.IGNORECASE,
+)
+REPEATED_SHARE = 0.5
+REPEATED_MINIMUM = 4
+
+
+def latest_spec(root, scene):
+    folder = root / "scenes" / scene
+    found = [(int(m[1]), path) for path in folder.glob("spec-v*.md") if (m := SPEC_VERSION.match(path.name))]
+    return max(found)[1] if found else None
+
+
+def spec_bullets(text, title):
+    parts = SPEC_SECTION.split(text)
+    for heading, body in zip(parts[1::2], parts[2::2]):
+        if heading.strip().lower() == title:
+            return [line.strip()[2:].strip() for line in body.splitlines() if line.strip().startswith(("- ", "* "))]
+    return []
+
+
+def audit_emotions(root, project, required=False):
+    """Every visible character in a scene spec has an emotion and body language, the
+    default sheet expression is ruled out, and the book does not repeat one expression."""
+    paths = project["artifacts"]
+    if "characters" not in paths:
+        return {"status": "missing_register"}
+    register = artifact(root, paths, "characters")
+    names = {}
+    for character in register.get("characters", []):
+        if isinstance(character, dict) and character.get("id"):
+            for name in [character["id"], character.get("name")] + list(character.get("aliases") or []):
+                if isinstance(name, str) and name.strip():
+                    names[name.strip().lower()] = character["id"]
+    scenes, issues, missing_specs = {}, [], []
+    for scene, entry in sorted((register.get("scenes") or {}).items()):
+        visible = sorted({v.get("character") for v in entry.get("visible", []) if isinstance(v, dict)} - {None})
+        if not visible:
+            continue
+        spec = latest_spec(root, scene)
+        if spec is None:
+            missing_specs.append(scene)
+            continue
+        text = spec.read_text(encoding="utf-8")
+        found = {}
+        for bullet in spec_bullets(text, "must show"):
+            match = EMOTION.match(bullet)
+            if match:
+                who = names.get(match["who"].strip().lower(), match["who"].strip())
+                found[who] = {"emotion": match["emotion"].strip().lower(), "body": (match["body"] or "").strip()}
+        scenes[scene] = found
+        relative = spec.relative_to(root).as_posix()
+        for character in visible:
+            if character not in found:
+                issues.append(f"{scene}: {relative} gives {character} no 'Emotion:' line in Must show")
+            elif not found[character]["body"]:
+                issues.append(f"{scene}: {character} has an emotion but no body language")
+        avoid = " ".join(spec_bullets(text, "must not show")).lower()
+        if found and "expression" not in avoid and "выражени" not in avoid:
+            issues.append(f"{scene}: Must not show does not rule out the default sheet expression")
+    repeated = []
+    per_character = defaultdict(list)
+    for scene, found in scenes.items():
+        for character, value in found.items():
+            per_character[character].append(value["emotion"])
+    every = [emotion for values in per_character.values() for emotion in values]
+    for who, values in sorted(per_character.items()) + [("the book", every)]:
+        if len(values) >= REPEATED_MINIMUM:
+            emotion, count = max(((e, values.count(e)) for e in set(values)), key=lambda item: (item[1], item[0]))
+            if count / len(values) > REPEATED_SHARE:
+                repeated.append(f"{who}: '{emotion}' in {count} of {len(values)} scene emotions; vary the "
+                                "expression with the text")
+    warnings = issues + repeated
+    return {
+        "status": "checked",
+        "scenes": scenes,
+        "missing_specs": missing_specs,
+        "problems": warnings if required else [],
+        "warnings": [] if required else warnings,
+    }
+
+
 def report_problems(report, require_references=False):
     """Every reason the audit fails, as (section, message) pairs in report order."""
     graph = report["graph"]
     problems = [
         (section, problem)
-        for section in ("graph", "world", "catalog", "translations", "approval")
+        for section in ("graph", "world", "catalog", "translations", "approval", "emotions")
         for problem in report[section].get("problems", [])
     ]
     if require_references:
@@ -510,6 +605,12 @@ def main():
         help="fail unless the manuscript and every translation are approved and unchanged "
         "since (manuscript_approval in project.json)",
     )
+    parser.add_argument(
+        "--require-emotions",
+        action="store_true",
+        help="fail unless every visible character in every scene spec has an emotion and body "
+        "language and the book does not repeat one expression in most scenes",
+    )
     output = parser.add_mutually_exclusive_group()
     output.add_argument(
         "--json",
@@ -538,6 +639,7 @@ def main():
             "catalog": audit_catalog(root, project, args.require_catalog),
             "translations": audit_translations(root, project, args.require_catalog),
             "approval": approval.audit(root, project, args.require_approval),
+            "emotions": audit_emotions(root, project, args.require_emotions),
             "images": audit_images(root),
         }
     except (OSError, ValueError, KeyError, TypeError) as error:

@@ -10,7 +10,8 @@ place, the [setting research](../story-research/SKILL.md). Planning is cheap; a
 wrong premise found after drafting costs a rewrite. Follow the
 [story rules](../story-write/references/story-rules.md) from the first concept on.
 
-`<skill-dir>` is the folder that holds this SKILL.md.
+`<skill-dir>` is the folder that holds this SKILL.md. Its scripts need Python 3.11 or
+newer (`python3 --version`).
 
 ## 1. Concepts
 
@@ -30,6 +31,13 @@ asks for others. Record the choice under `## Choice` in the file and point
 `artifacts.concepts` at it. If the owner reserved no choice and said "just write",
 pick the one closest to the brief and say which and why.
 
+Every name the chosen concept invents (a creature, a side character, a named place
+in the story world) goes into the brief: write a new brief version with each name
+and its form per language in Names (ask the owner about forms that are not obvious)
+and the new character in the Cast. The name check (story rule R21) and the
+translation check only know the names in the brief and the character register; a
+recurring name in neither fails R21.
+
 ## 2. Outline
 
 Write the beat sheet `plan/outline-vNN.md` for the chosen concept: a short paragraph
@@ -39,6 +47,7 @@ with the target (read-aloud time and the word range per language from
 ```markdown
 | Scene | Spread | Beat | Visible action | Words |
 | --- | --- | --- | --- | --- |
+| Cover | 0 | The hero and the goal | Lev points up the trail to the lookout | 0 |
 | S01 | 1 | Desire: reach the top and see the bay | Lev fills his bottle at the fig tree pool | 55 |
 | S02 | 2 | Setting off: first stage of the climb | Lev climbs pale stones between juniper | 45 |
 ```
@@ -46,7 +55,8 @@ with the target (read-aloud time and the word range per language from
 - **Scene**: a stable scene ID (`S01`...), one per illustrated moment; it becomes the
   manuscript heading and stays with the moment
   ([scene identity](../story-workflow/references/project.md#scene-identity-and-reading-order)).
-- **Spread** (or **Page**): where it sits in the book. Plan the cover separately.
+- **Spread** (or **Page**): where it sits in the book. Plan the cover as its own
+  `Cover` row with 0 words; it is not counted in the budget.
 - **Beat**: what changes in the story.
 - **Visible action**: the one thing a picture shows (R20).
 - **Words**: the scene's share of the primary-language budget. The total stays inside
@@ -58,6 +68,7 @@ Use the real setting's details in the beats. Check the sheet:
 python3 <skill-dir>/../story-write/scripts/story_check.py outline library/<book-id>
 ```
 
-It fails on missing columns, duplicate scene IDs, an empty beat, page or action, and
-a total outside the target. Point `artifacts.outline` at the file. Show the beat
+It fails on missing columns, a row that is neither a scene ID nor `Cover`, duplicate
+scene IDs, an empty beat, page or action, and a total more than 20% outside the
+target; a total just outside the target and a missing `Cover` row are warnings. Point `artifacts.outline` at the file. Show the beat
 sheet to the owner when they asked to see it, then [draft](../story-write/SKILL.md).

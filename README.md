@@ -37,7 +37,9 @@ For local development, add the checkout instead of the GitHub source:
 `codex plugin marketplace add .` or `claude plugin marketplace add .`.
 
 The scripts need Python 3.11 or newer and only the standard library (Pillow is
-optional, for contact sheets). Inside the skills, scripts are named
+optional, for contact sheets). Check with `python3 --version`: on an older Python
+every script stops with a message instead of a traceback. On macOS `/usr/bin/python3`
+is 3.9; use `/opt/homebrew/bin/python3` or `uv run --python 3.11 python <script>`. Inside the skills, scripts are named
 `<skill-dir>/scripts/<name>.py`, where `<skill-dir>` is the folder that holds the
 skill's `SKILL.md` (in an installed plugin, the host's plugin cache). Run them from
 the workspace that holds the books; nothing assumes a Kit checkout as the working
@@ -47,21 +49,21 @@ directory.
 
 > Use Storybook Kit to write a four-spread picture book for a six-year-old. A tram conductor loses his last ticket on a rainy night. Draft the story and scene specs first. Then show me two visual treatments of the same scene before illustrating the book.
 
-The Kit first asks what it does not know yet (who reads it and when, how long, the plot type, the languages, the style source), proposes two or three concepts, writes and self-checks the text, and shows it to you for approval before any picture is made. See [Write the story](#write-the-story).
+The Kit first asks what it does not know yet (who reads it and when, how long, the plot type, who is in the story and whether anyone should look like a real person, the languages, the style source), proposes two or three concepts, writes and self-checks the text, and shows it to you for approval before any picture is made. See [Write the story](#write-the-story).
 
 You can also start with an existing chapter and ask for illustration placements while preserving its wording. Each skill can run independently.
 
 | Skill | Output |
 | --- | --- |
 | [Story workflow](plugins/storybook-kit/skills/story-workflow/SKILL.md) | Starts or resumes a project at the right stage. |
-| [Brief](plugins/storybook-kit/skills/story-brief/SKILL.md) | A confirmed brief: reader, occasion, read-aloud time, genre, plot type, places, people, languages, names, style source. |
+| [Brief](plugins/storybook-kit/skills/story-brief/SKILL.md) | A confirmed brief: reader, occasion, read-aloud time, genre, plot type, places, people, the full cast and likeness, languages, names, style source. |
 | [Research a setting](plugins/storybook-kit/skills/story-research/SKILL.md) | Facts of a real place (terrain, plants, landmarks, light) before writing. |
 | [Plan](plugins/storybook-kit/skills/story-plan/SKILL.md) | Two or three concepts to choose from, then a beat sheet with pages and word budget. |
 | [Write](plugins/storybook-kit/skills/story-write/SKILL.md) | A manuscript self-checked against the story rules with a scored report, and scene briefs anchored to the text. |
 | [Approve](plugins/storybook-kit/skills/story-approve/SKILL.md) | The owner's approval of the full text, recorded in `project.json`; the gate before any illustration. |
 | [Translate](plugins/storybook-kit/skills/story-translate/SKILL.md) | Translations of the same book, checked for scenes, names, rhythm and length. |
 | [Find references](plugins/storybook-kit/skills/story-references/SKILL.md) | A register of visual references, roles, and sources. |
-| [Build an art book](plugins/storybook-kit/skills/story-artbook/SKILL.md) | Character and location studies, a visual direction, and criteria for each scene. |
+| [Build an art book](plugins/storybook-kit/skills/story-artbook/SKILL.md) | Character turnaround sheets and a height line-up approved before any scene, location studies, a visual direction, and criteria for each scene. |
 | [Render](plugins/storybook-kit/skills/story-render/SKILL.md) | Prompts and render jobs composed from the registers, the spec and the selected style. |
 | [Generate images](plugins/storybook-kit/skills/story-imagegen/SKILL.md) | Images from the generator the current agent can reach (Codex, Codex CLI from Claude Code, OpenAI API, a custom command), with a receipt per call. |
 | [Review](plugins/storybook-kit/skills/story-review/SKILL.md) | Checks against the scene brief, selected illustrations, and assembly when requested. |
@@ -75,48 +77,72 @@ book folder:
 
 1. **Brief** (`brief/vNN.md`): the agent asks every open point (who it is for, name
    and age; the occasion, such as a bedtime read-aloud; the read-aloud time; genre,
-   setting and plot type; real places and people; companions; tone; things to avoid;
-   languages; names; the style source) and records the answers as a confirmed brief.
-   Unknown points are asked, never assumed. Several languages are one book with
+   setting and plot type; real places and people; the full cast; whether anyone is
+   drawn from the owner's photos, which stay private and outside the book; companions;
+   tone; things to avoid; languages and each name's form per language; the style
+   source) and records the answers as a confirmed brief. Unknown points are asked,
+   never assumed ("maybe Mum" is not an answer). Several languages are one book with
    translations.
 2. **Research** (`references/setting-vNN.md`): a real trail, city or beach is
-   researched (terrain, plants, landmarks, light) before a line is written.
+   identified with the owner (several places can share a name) and researched
+   (terrain, plants, landmarks, light) before a line is written.
 3. **Plan** (`plan/concepts-vNN.md`, `plan/outline-vNN.md`): two or three pitches to
-   choose or merge, then a beat sheet with scenes, pages and the word budget.
+   choose or merge, then a beat sheet with scenes, pages and the word budget. Names
+   invented here go into a new brief version.
 4. **Write and self-review** (`manuscript/vNN.md`, `checks/`): the draft is checked
-   against 23 [story rules](plugins/storybook-kit/skills/story-write/references/story-rules.md):
+   against 25 [story rules](plugins/storybook-kit/skills/story-write/references/story-rules.md):
    the brief's plot type, age-appropriate words and sentences, a child hero who
    chooses and solves, progress beats for a journey, read-aloud rhythm with dialogue
    and a refrain, no real fear, a kind resolution, a calm landing at bedtime, the
    researched setting, original characters (an original creature when someone asks
    for a Pokémon), public-domain sources for retellings, a visible action in every
-   scene, consistent names and facts, and the target length.
+   scene, consistent names and facts, the cast from the brief, and the target length
+   (a `must` failure only beyond a 20% margin; the owner can keep a longer text with
+   a recorded override).
 5. **Approve**: the owner reads the full text; the approval is recorded in
    `project.json` and every illustration stage checks it first.
 6. **Translate** (`manuscript/vNN.<lang>.md`): the same scenes, names, rhythm and
    length in each other language, checked and approved.
 
+Illustration starts with the cast: a turnaround sheet per character (front,
+three-quarter both sides, profile, back, face close-up), an expression sheet per main
+character (eight to ten emotions) and a height line-up made from them, approved by
+the owner (`approval.py record --cast`) before any scene is drawn. Every scene spec
+then gives each visible character the emotion and body language of that moment, and
+the audit's `emotions` section flags a book where one expression fills most scenes.
+A likeness from the owner's photos goes into those sheets; the photos themselves are
+never copied into the book.
+
 The scripts measure what can be measured:
 
 ```sh
+# Where is this book, and what is next? (also for books made before v0.8.0)
+python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py status library/<book-id>
 # Word range for a 5-7 minute read-aloud in English and Russian
 python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py target --minutes 5-7 --language en ru
 # Is the brief complete and confirmed?
 python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py brief library/<book-id>
 # Scored rules checklist: words, read-aloud minutes, rules passed and failed
 python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py report library/<book-id> --write
+# Setting research of a real place: sections, sources, what is not there
+python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py setting library/<book-id>
 # Translation: scenes, word count, read-aloud ratio, names
 python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py translation library/<book-id> --language ru
 # Record and check the owner's approval
 python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py record library/<book-id> --by owner
 python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py check library/<book-id> --primary
+# Record and check the owner's approval of the turnaround sheets and the line-up
+python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py record library/<book-id> --cast --by owner
+python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py check library/<book-id> --cast
 ```
 
 The `report` reads the agent's verdicts for the rules a script cannot judge (does
 the hero solve the problem, is the ending calm) from
 `checks/manuscript-vNN.review.json` and exits 1 while any `must` rule fails. The
-approval stores a hash of the read-aloud words, so any later change to the text,
-including an edit in Studio, makes it stale.
+read-aloud pace is set for a parent reading to a child of about five (105 Russian or
+130 English words a minute); the brief's `Read-aloud pace` replaces it with the
+owner's measured pace. The approval stores a hash of the read-aloud words, so any
+later change to the text, including an edit in Studio, makes it stale.
 
 ## How it works
 
@@ -210,7 +236,8 @@ The [story-retro](plugins/storybook-kit/skills/story-retro/SKILL.md) skill first
 collects what the Kit already stored for the book (versions of the brief, manuscript,
 references, art book and scene specs; art-book boards and reviews; render receipts and
 selections; Studio comments; the audit; other books in the library that look like a
-split translation) into a JSON timeline with per-stage signals:
+split translation or share the reader, place or title, such as an abandoned first
+attempt) into a JSON timeline with per-stage signals:
 
 ```sh
 python3 plugins/storybook-kit/skills/story-retro/scripts/retro.py timeline library/<book-id> \
@@ -237,8 +264,10 @@ shows five typical failures: a lullaby written when the owner wanted a hiking
 adventure, a generic forest instead of a real trail, a style picked without asking,
 images made before the text was approved, and a translation made as a second book.
 The [known failure patterns](plugins/storybook-kit/skills/story-retro/references/retro-format.md#known-failure-patterns)
-add a sixth (a franchise creature requested by name) and name the story rule or gate
-that now prevents each.
+add a franchise creature requested by name, a real-person likeness asked for after
+the renders and a first attempt abandoned as another book, and name the story rule
+or gate that now prevents each. `retro.py check` also verifies that every evidence
+path exists in the book and every proposed file in the Kit.
 
 ## Verify a book
 
@@ -252,7 +281,9 @@ python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py libra
 It also reports the `approval` section: a stale or malformed manuscript approval
 fails the audit, and `--require-approval` fails on any text the owner has not
 approved (use it before publishing). A book without an approval only gets a warning
-when render receipts exist, so existing books pass as before.
+when render receipts exist, so existing books pass as before. It also warns when the
+owner approved over failed rules or with overrides, when renders predate the
+approval, and when the approved cast sheets have changed.
 
 It prints a JSON report. A script that only needs the verdict adds `--quiet` (`-q`): it
 prints `audit passed: 0 problems` or `audit failed: N problems` and one
@@ -302,20 +333,20 @@ breaking change.
 
 Pin the Kit by tag or by commit:
 
-- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.5.0`.
-- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.5.0` (it records
-  `"ref": "v0.5.0"` in the marketplace source; see the ya-place example below). To move
+- Codex: `codex plugin marketplace add zifter/storybook-kit --ref v0.9.0`.
+- Claude Code: `claude plugin marketplace add zifter/storybook-kit#v0.9.0` (it records
+  `"ref": "v0.9.0"` in the marketplace source; see the ya-place example below). To move
   to a new release, change the ref and run `claude plugin marketplace update storybook-kit`.
 - Code that runs the scripts: keep a lock file with the repository, tag and commit and
   check out that commit, as Libra does with `publish/kit.lock.json`:
 
   ```sh
   git clone --quiet https://github.com/zifter/storybook-kit "$KIT_DIR"
-  git -C "$KIT_DIR" checkout --quiet v0.5.0   # or the commit from the lock file
+  git -C "$KIT_DIR" checkout --quiet v0.9.0   # or the commit from the lock file
   python3 "$KIT_DIR/plugins/storybook-kit/skills/story-review/scripts/audit_project.py" library/<book-id>
   ```
 
-  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.5.0`.
+  Resolve a tag to its commit with `git ls-remote https://github.com/zifter/storybook-kit refs/tags/v0.9.0`.
 
 The scripts are command-line tools, not an importable Python package: call them as
 processes and read their JSON output and the files they write.
@@ -349,7 +380,7 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 1. **Plugin for the project's agents, pinned.** From the repository root:
 
    ```sh
-   claude plugin marketplace add zifter/storybook-kit#v0.5.0 --scope project
+   claude plugin marketplace add zifter/storybook-kit#v0.9.0 --scope project
    claude plugin install storybook-kit@storybook-kit --scope project
    ```
 
@@ -360,14 +391,14 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
    {
      "extraKnownMarketplaces": {
        "storybook-kit": {
-         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.5.0" }
+         "source": { "source": "github", "repo": "zifter/storybook-kit", "ref": "v0.9.0" }
        }
      },
      "enabledPlugins": { "storybook-kit@storybook-kit": true }
    }
    ```
 
-   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.5.0`
+   Codex users run once: `codex plugin marketplace add zifter/storybook-kit --ref v0.9.0`
    and `codex plugin add storybook-kit@storybook-kit`.
 2. **Where books live.** Working books in `content/library/<book-id>/` (Kit book
    format, committed; images are stored once by content hash). The deployable
@@ -386,7 +417,7 @@ every image. These steps are made in ya-place, through its own OpenSpec change:
 5. **Pinned scripts for the import.** Add `scripts/storybook-kit.lock.json`:
 
    ```json
-   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.5.0", "commit": "<commit of v0.5.0>" }
+   { "repository": "https://github.com/zifter/storybook-kit", "tag": "v0.9.0", "commit": "<commit of v0.9.0>" }
    ```
 
    and `scripts/import-book.mjs <book-id>` (with `"book:import": "node scripts/import-book.mjs"`
@@ -427,7 +458,8 @@ Studio server tests with
 `uv run --no-project --python 3.11 --with-requirements <(uv export --script plugins/storybook-kit/studio/studio.py --no-hashes) --with httpx==0.28.1 python -B -m unittest discover -s tests/studio -v`,
 specs with `npx -y @fission-ai/openspec@2.4.0 validate --all --strict`, and manifests
 with `claude plugin validate --strict .` and `claude plugin validate --strict plugins/storybook-kit`.
-CI runs the same checks and a gitleaks scan on every pull request.
+CI runs the same checks, the script entry points on Python 3.9 (each must stop with
+the version message) and a gitleaks scan on every pull request.
 Changes are planned with [OpenSpec](https://github.com/Fission-AI/OpenSpec) under `openspec/`.
 
 ## License
