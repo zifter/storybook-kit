@@ -34,6 +34,7 @@ class Item(BaseModel):
     image: str
     caption: str = ""
     style: Key | None = None
+    revision: Key | None = None
 
 
 class Board(BaseModel):
@@ -164,6 +165,12 @@ def character_state_links(
     return links
 
 
+def cast_lineup_ids() -> tuple[str, ...]:
+    from .characters import lineup_ids
+
+    return lineup_ids()
+
+
 def render_item(
     url: str,
     item: Item,
@@ -176,6 +183,12 @@ def render_item(
     caption = f"<p>{escape(item.caption)}</p>" if item.caption else ""
     if item.style:
         caption += f'<p class="art-style">{escape(style_titles[item.style])}</p>'
+    if item.kind == "character" or item.id in cast_lineup_ids():
+        book_url = url.rsplit("/artbook", 1)[0]
+        caption += (
+            f'<p><a class="art-cast-link" href="{book_url}/characters#cast-{item.id}">'
+            "Open in Cast, with the other sheets and the height line-up</a></p>"
+        )
     if state_links:
         caption += "".join(
             f'<p><a class="art-character-link" href="{link}" '
@@ -190,6 +203,7 @@ def render_item(
         selection = (
             f'<button type="button" class="style-choice" aria-pressed="{str(chosen).lower()}">'
             f"{'Style selected' if chosen else 'Select style'}</button>"
+            '<p class="art-select-status" role="status"></p>'
         )
         hidden = "" if chosen else " hidden"
         badge = f'<span class="art-style-badge"{hidden}>Selected style</span>'
@@ -205,10 +219,10 @@ def render_item(
         f'<img src="{image}" alt="{title}" loading="lazy">{badge}</a>'
         f'<div class="art-copy"><h3>{title}</h3>{caption}{selection}'
         f'<ul class="art-comments" aria-label="Comments">{comments}</ul>'
-        f'<form class="art-comment"><label>Comment on this card'
-        f'<textarea required maxlength="4000" rows="2"></textarea></label>'
-        f'<button type="submit">Add comment</button></form>'
-        f'<p class="art-status" role="status"></p></div></article>'
+        f'<form class="art-comment"><label>Comment on {title}'
+        f'<textarea maxlength="4000" rows="2"></textarea></label>'
+        f'<button type="submit">Add comment</button>'
+        f'<p class="art-status" role="status"></p></form></div></article>'
     )
 
 
@@ -247,7 +261,8 @@ def artbook(slug: str):
         "<h1>Art book</h1>"
         f'<div id="artbook" data-version="{board.version}" data-selected="{selected}">'
         + ("".join(sections) if sections else "<p>Images appear once the studies are generated.</p>")
-        + '</div><script src="/static/artbook.js" defer></script>'
+        + '</div><script src="/static/drafts.js" defer></script>'
+        '<script src="/static/artbook.js" defer></script>'
     )
     return book_page(
         slug,

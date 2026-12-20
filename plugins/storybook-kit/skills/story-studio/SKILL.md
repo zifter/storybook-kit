@@ -18,6 +18,22 @@ stage picks it up:
 | Select a style or comment on an art-book card | `artbook/reviews/<board-version>.json` |
 | Select a render variant of a scene | the scene's `selected` in the render inventory |
 
+What Studio shows, for the owner and for you:
+
+- `/storybook/<book-id>`: the overview. The stage and next step, the brief, the
+  owner's text approval and self-check per language, whether each built edition has
+  the same words as the current manuscript, the cast approval with the turnaround and
+  expression sheets and the height line-up, the chosen style, and the audit with and
+  without `--require-approval`. `/storybook/<book-id>/api/review` and `/api/audit`
+  return the same as JSON. Studio only reports approvals; record them with
+  [story-approve](../story-approve/SKILL.md) when the owner gives them.
+- `/storybook/<book-id>/versions?lang=<tag>`: every manuscript version of a language,
+  marked current, approved and built, and a scene-by-scene comparison
+  (`&from=edition` compares the built edition with the current text).
+- `/storybook/<book-id>/scenes/<S01>`: the spec, every attempt and two images side by
+  side; `/scenes/<S01>/attempts/<v02>` is one receipt with its inputs and checks.
+- `/storybook/<book-id>/characters`: the cast, with the line-up first.
+
 See [Review and editing in Storybook Studio](../story-workflow/references/project.md#review-and-editing-in-storybook-studio)
 for the exact formats.
 

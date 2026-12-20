@@ -136,8 +136,9 @@ def image_path(folder: Path, value) -> str | None:
     return relative(folder, path) if path.suffix.lower() in IMAGES else None
 
 
-def read_receipt(folder: Path, path: Path) -> dict:
-    """A receipt summary for Studio; never raises for a damaged receipt."""
+def read_receipt(folder: Path, path: Path, verify: bool = True) -> dict:
+    """A receipt summary for Studio; never raises for a damaged receipt. Without
+    `verify` the stored image is not hashed (for counts)."""
     entry = {
         "receipt": relative(folder, path),
         "version": path.stem,
@@ -174,7 +175,7 @@ def read_receipt(folder: Path, path: Path) -> dict:
             entry["image"] = image
             entry["sha256"] = result.get("sha256")
             try:
-                entry["verified"] = digest(folder / image) == result.get("sha256")
+                entry["verified"] = verify and digest(folder / image) == result.get("sha256")
             except OSError:
                 entry["verified"] = False
     prompt = entry.get("prompt", "")
@@ -253,14 +254,25 @@ def api_scenes(slug: str):
     data = inventory(folder, files)
     scenes = []
     for scene in scene_order(folder, files, data):
-        receipts = numbered(folder / "renders" / scene.lower() / "attempts", RECEIPT, False)
+        receipts = [
+            read_receipt(folder, path, verify=False)
+            for _, path in numbered(folder / "renders" / scene.lower() / "attempts", RECEIPT, False)
+        ]
         selected = selection(data, scene)
+        attempt = str((selected or {}).get("attempt") or "")
+        image = image_path(folder, selected.get("image")) if selected else None
+        matched = any(
+            entry["receipt"] == attempt or (image and entry["image"] == image) for entry in receipts
+        )
         scenes.append(
             {
                 "scene": scene,
                 "selected": selected,
-                "selected_image": image_path(folder, selected.get("image")) if selected else None,
+                "selected_image": image,
+                "selected_receipt": bool(selected and matched),
                 "variants": len(receipts),
+                "images": sum(1 for entry in receipts if entry["image"]),
+                "failed": sum(1 for entry in receipts if entry["status"] == "failed"),
                 "compositions": len(numbered(folder / "scenes" / scene / "attempts", VERSION, True)),
             }
         )
@@ -316,6 +328,8 @@ def api_select(slug: str, scene: str, payload: SelectInput):
     return {"scene": scene, "selected": chosen, "changed": True}
 
 
+
+
 def material(slug: str, path: str) -> str:
     return f"/storybook/{slug}/materials/{quote(path)}"
 
@@ -330,6 +344,26 @@ def figure(slug: str, image: str | None, alt: str) -> str:
     )
 
 
+def plural(count: int, word: str) -> str:
+    return f"{count} {word}{'' if count == 1 else 's'}"
+
+
+def scene_counts(entry: dict) -> str:
+    """'2 images · 1 failed · 1 composition' for the scene index."""
+    parts = [plural(entry["images"], "image")]
+    if entry["failed"]:
+        parts.append(
+            f'<a href="/storybook/{{slug}}/scenes/{entry["scene"]}#failed">'
+            f"{entry['failed']} failed</a>"
+        )
+    other = entry["variants"] - entry["images"] - entry["failed"]
+    if other > 0:
+        parts.append(f"{other} other")
+    if entry["compositions"]:
+        parts.append(plural(entry["compositions"], "composition"))
+    return " · ".join(parts)
+
+
 @router.get("/scenes")
 def scenes_page(slug: str):
     folder, title, files = book_folder(slug)
@@ -337,24 +371,28 @@ def scenes_page(slug: str):
     cards = []
     for entry in summary:
         scene = entry["scene"]
-        counts = f'{entry["variants"]} variant{"s" if entry["variants"] != 1 else ""}'
-        if entry["compositions"]:
-            counts += f' · {entry["compositions"]} composition'
-            counts += "s" if entry["compositions"] != 1 else ""
-        state = "Selected" if entry["selected_image"] else "No selection"
+        counts = scene_counts(entry).replace("{slug}", slug)
+        if entry["selected_image"]:
+            state = (
+                "Selected" if entry["selected_receipt"] else "Selected image · no matching receipt"
+            )
+        else:
+            state = "No selection"
         cards.append(
-            f'<a class="card scene-card" href="/storybook/{slug}/scenes/{scene}">'
+            '<article class="card scene-card">'
+            f'<a class="scene-card-link" href="/storybook/{slug}/scenes/{scene}">'
             + (
                 f'<img src="{material(slug, entry["selected_image"])}?raw=1" alt="" loading="lazy">'
                 if entry["selected_image"]
                 else '<div class="variant-empty">No selection</div>'
             )
-            + f"<div><h2>{scene}</h2><p>{counts}</p><p>{state}</p></div></a>"
+            + f"<h2>{scene}</h2></a><div><p>{counts}</p><p>{state}</p></div></article>"
         )
     content = (
         "<h1>Render variants</h1>"
-        "<p>Every attempt the Kit recorded for each scene. Selecting a variant updates the "
-        "render inventory; the next <code>build_edition.py</code> uses it.</p>"
+        "<p>Every attempt the Kit recorded for each scene, in reading order. Selecting a "
+        "variant changes the render inventory for the <strong>next</strong> "
+        "<code>build_edition.py</code>; editions already built stay as they are.</p>"
         + ('<div class="grid">' + "".join(cards) + "</div>" if cards else "<p>No scenes yet.</p>")
     )
     return book_page(
@@ -369,6 +407,7 @@ def describe(entry: dict) -> str:
         ("Generator", "generator"),
         ("Backend", "backend"),
         ("Created", "created_at"),
+        ("Finished", "finished_at"),
         ("Request", "request_id"),
     ):
         if entry.get(key):
@@ -386,74 +425,207 @@ def describe(entry: dict) -> str:
     return "<dl>" + "".join(rows) + "</dl>"
 
 
-def links(slug: str, entry: dict) -> str:
-    items = [f'<a href="{material(slug, entry["receipt"])}?raw=1">receipt</a>']
+def receipt_url(slug: str, scene: str, entry: dict) -> str:
+    return f"/storybook/{slug}/scenes/{scene}/attempts/{entry['version']}"
+
+
+def input_link(slug: str, folder: Path, item: dict) -> str:
+    """An input of a render: linked when Studio can show it, else its path as text."""
+    label = f"{escape(str(item.get('role')))}: {escape(str(item.get('id')))}"
+    path = item.get("path")
+    if not isinstance(path, str):
+        return label
+    try:
+        target = project_file(folder, path)
+    except (OSError, ValueError):
+        return f"{label} <small>(missing: {escape(path)})</small>"
+    suffix = target.suffix.lower()
+    if suffix in IMAGES:
+        return f'<a href="{material(slug, path)}?raw=1">{label}</a>'
+    if suffix in {".md", ".txt"}:
+        return f'<a href="{material(slug, path)}">{label}</a>'
+    return f"{label} <small>({escape(path)})</small>"
+
+
+def links(slug: str, folder: Path, scene: str, entry: dict) -> str:
+    items = [f'<a href="{receipt_url(slug, scene, entry)}">Receipt details</a>']
     if entry.get("prompt"):
-        items.append(f'<a href="{material(slug, entry["prompt"])}">prompt</a>')
-    inputs = [
-        f'<a href="{material(slug, item["path"])}?raw=1">{escape(str(item.get("role")))}: '
-        f"{escape(str(item.get('id')))}</a>"
-        for item in entry.get("inputs", [])
-        if isinstance(item.get("path"), str)
-    ]
+        items.append(f'<a href="{material(slug, entry["prompt"])}">Prompt</a>')
+    inputs = [input_link(slug, folder, item) for item in entry.get("inputs", [])]
     out = '<p class="variant-links">' + " · ".join(items) + "</p>"
     if inputs:
         out += '<p class="variant-inputs">Inputs: ' + ", ".join(inputs) + "</p>"
     return out
 
 
+def compare_side(
+    slug: str, scene: str, label: str, entry: dict | None, image: str | None, note: str
+) -> str:
+    if entry is None and image is None:
+        return (
+            f'<figure class="compare-side"><figcaption><strong>{label}</strong> · '
+            "choose an attempt above</figcaption>"
+            '<div class="variant-empty">Nothing to compare yet</div></figure>'
+        )
+    name = entry["version"] if entry else "selected image"
+    return (
+        f'<figure class="compare-side" data-side="{label}">'
+        + figure(slug, image, f"{scene} {name}")
+        + f"<figcaption><strong>{label}</strong> · {escape(name)}"
+        + (f" · {note}" if note else "")
+        + (f' · <a href="#attempt-{entry["version"]}">Details</a>' if entry else "")
+        + "</figcaption></figure>"
+    )
+
+
+def scene_pager(slug: str, scene: str, order: list[str]) -> str:
+    index = order.index(scene) if scene in order else -1
+    parts = [f'<a href="/storybook/{slug}/scenes">← All scenes</a>']
+    if index > 0:
+        previous = order[index - 1]
+        parts.append(f'<a rel="prev" href="/storybook/{slug}/scenes/{previous}">‹ {previous}</a>')
+    if 0 <= index < len(order) - 1:
+        following = order[index + 1]
+        parts.append(f'<a rel="next" href="/storybook/{slug}/scenes/{following}">{following} ›</a>')
+    return '<nav class="scene-pager" aria-label="Scenes">' + "".join(parts) + "</nav>"
+
+
+def attempt_card(slug: str, folder: Path, scene: str, entry: dict) -> str:
+    chosen = entry["selected"]
+    version = escape(entry["version"])
+    target = f"{scene} {version}"
+    button = ""
+    if entry["image"] and entry["verified"]:
+        button = (
+            '<div class="variant-select-row">'
+            f'<button type="button" class="variant-select" aria-pressed="{str(chosen).lower()}">'
+            + (
+                "Selected for the next build"
+                if chosen
+                else f"Select {target} for the next build"
+            )
+            + "</button>"
+            '<p class="variant-select-help">The next <code>build_edition.py</code> uses the '
+            "selected image; editions already built stay unchanged.</p>"
+            '<p class="variant-select-status" role="status"></p></div>'
+        )
+    failed = ' id="failed"' if entry["status"] == "failed" else ""
+    return (
+        f'<article class="art-card variant-card{" art-card-selected" if chosen else ""}" '
+        f'id="attempt-{version}" data-version="{version}" '
+        f'data-receipt="{escape(entry["receipt"], quote=True)}" '
+        f'data-image="{escape(entry["image"] or "", quote=True)}">'
+        + figure(slug, entry["image"], f"{scene} {entry['version']}")
+        + f'<div class="art-copy"><h3{failed}>{version} · {escape(entry["status"])}'
+        + (' <span class="variant-badge">selected</span>' if chosen else "")
+        + "</h3>"
+        + button
+        + '<details class="variant-details"><summary>Receipt summary and inputs</summary>'
+        + describe(entry)
+        + links(slug, folder, scene, entry)
+        + "</details>"
+        + '<ul class="art-comments" aria-label="Comments"></ul>'
+        f'<form class="art-comment"><label>Comment on {target}'
+        '<textarea maxlength="4000" rows="2"></textarea></label>'
+        '<button type="submit">Add comment</button>'
+        '<p class="art-status" role="status"></p></form></div></article>'
+    )
+
+
 @router.get("/scenes/{scene}")
-def scene_page(slug: str, scene: str):
+def scene_page(slug: str, scene: str, a: str | None = None, b: str | None = None):
     folder, title, files = book_folder(slug)
     data = scene_variants(folder, files, check_scene(scene))
+    order = scene_order(folder, files, inventory(folder, files))
     spec_html = "<p>No scene spec.</p>"
+    spec_name = ""
     if data["spec"]:
         spec_path = folder / data["spec"]
         _, spec_html = render_markdown(spec_path.read_text(encoding="utf-8"), lambda t, i: None)
+        spec_html = re.sub(r"<(/?)h1\b", r"<\1h3", spec_html)
+        spec_name = data["spec"]
         spec_html += (
             f'<p class="variant-links"><a href="{material(slug, data["spec"])}">'
             f"{escape(data['spec'])}</a></p>"
         )
     selected = data["selected"]
-    selected_html = figure(slug, data["selected_image"], f"{scene}, selected")
-    if selected:
-        selected_html += f'<p class="variant-links">{escape(selected["image"])}'
-        if selected.get("attempt"):
-            selected_html += f" · from {escape(str(selected['attempt']))}"
-        selected_html += "</p>"
-    else:
-        selected_html = '<div class="variant-empty">Nothing selected yet</div>'
-    cards = []
-    for entry in reversed(data["variants"]):
-        chosen = entry["selected"]
-        button = ""
-        if entry["image"] and entry["verified"]:
-            button = (
-                f'<button type="button" class="variant-select" aria-pressed="{str(chosen).lower()}">'
-                f"{'Selected' if chosen else 'Select this variant'}</button>"
-            )
-        cards.append(
-            f'<article class="art-card variant-card{" art-card-selected" if chosen else ""}" '
-            f'data-receipt="{escape(entry["receipt"], quote=True)}" '
-            f'data-image="{escape(entry["image"] or "", quote=True)}">'
-            + figure(slug, entry["image"], f"{scene} {entry['version']}")
-            + f'<div class="art-copy"><h3>{escape(entry["version"])}'
-            + (' <span class="variant-badge">selected</span>' if chosen else "")
-            + "</h3>"
-            + describe(entry)
-            + links(slug, entry)
-            + button
-            + '<ul class="art-comments" aria-label="Comments"></ul>'
-            '<form class="art-comment"><label>Comment on this variant'
-            '<textarea required maxlength="4000" rows="2"></textarea></label>'
-            '<button type="submit">Add comment</button></form>'
-            '<p class="art-status" role="status"></p></div></article>'
+    variants = data["variants"]
+    by_version = {entry["version"]: entry for entry in variants}
+    chosen = next((entry for entry in variants if entry["selected"]), None)
+    with_image = [entry for entry in reversed(variants) if entry["image"]]
+    side_a = by_version.get(a or "") or chosen
+    side_b = by_version.get(b or "") or next(
+        (entry for entry in with_image if entry is not side_a), None
+    )
+    image_a = side_a["image"] if side_a else data["selected_image"]
+    note_a = ""
+    if side_a is None and data["selected_image"]:
+        note_a = "no matching receipt"
+    elif side_a is not None and side_a["selected"]:
+        note_a = "selected baseline"
+    side_b_note = "selected" if side_b and side_b["selected"] else ""
+    strip = []
+    for entry in reversed(variants):
+        version = escape(entry["version"])
+        role = (
+            " A" if side_a is entry else (" B" if side_b is entry else "")
         )
+        thumb = (
+            f'<img src="{material(slug, entry["image"])}?raw=1" alt="" loading="lazy" '
+            'decoding="async">'
+            if entry["image"]
+            else '<span class="variant-empty">No image</span>'
+        )
+        compare_b = f"?a={quote(side_a['version'])}&" if side_a else "?"
+        compare_a = f"?b={quote(side_b['version'])}&" if side_b else "?"
+        strip.append(
+            f'<li class="attempt-thumb{" is-selected" if entry["selected"] else ""}'
+            f'{" is-compared" if role else ""}">'
+            f'<a href="#attempt-{version}">{thumb}</a>'
+            f'<span>{version} · {escape(entry["status"])}'
+            + (" · selected" if entry["selected"] else "")
+            + (f" ·{role}" if role else "")
+            + "</span>"
+            + (
+                f'<span class="attempt-compare"><a href="{compare_a}a={version}#compare" '
+                f'aria-label="Show {version} as A">A</a>'
+                f'<a href="{compare_b}b={version}#compare" aria-label="Show {version} as B">B</a>'
+                "</span>"
+                if entry["image"]
+                else ""
+            )
+            + "</li>"
+        )
+    strip_html = (
+        '<section class="attempt-strip" aria-label="All attempts">'
+        f"<h2>Attempts ({len(variants)})</h2>"
+        + (f'<ol>{"".join(strip)}</ol>' if strip else "<p>No recorded attempts for this scene.</p>")
+        + "</section>"
+    )
+    compare = (
+        '<section id="compare" class="compare-pair" aria-label="Compare two images">'
+        + compare_side(slug, scene, "A", side_a, image_a, note_a)
+        + compare_side(slug, scene, "B", side_b, side_b["image"] if side_b else None, side_b_note)
+        + "</section>"
+    )
+    selection_note = ""
+    if selected and not chosen:
+        selection_note = (
+            '<p class="variant-note">The selected image '
+            f"<code>{escape(selected['image'])}</code> has no matching receipt here. It stays "
+            "selected until you choose another attempt.</p>"
+        )
+    elif selected and selected.get("attempt"):
+        selection_note = (
+            f'<p class="variant-note">Selected for the next build: '
+            f"<code>{escape(str(selected['attempt']))}</code></p>"
+        )
+    cards = [attempt_card(slug, folder, scene, entry) for entry in reversed(variants)]
     pending = [item for item in data["compositions"] if not item["receipts"]]
     composed = ""
     if pending:
         composed = (
-            "<h2 class=\"variants-pending\">Compositions without a recorded render</h2><ul>"
+            '<h2 class="variants-pending">Compositions without a recorded render</h2><ul>'
             + "".join(
                 f'<li><a href="{material(slug, item["path"] + "/prompt.md")}">'
                 f"{escape(item['path'])}</a></li>"
@@ -463,24 +635,118 @@ def scene_page(slug: str, scene: str):
             )
             + "</ul>"
         )
+    reading = (
+        f' · <a href="/storybook/{slug}/view/preview#edition-{scene}">Scene in the built edition</a>'
+        if "preview" in files or "edition" in files
+        else ""
+    )
+    scene_thread = (
+        '<section class="scene-thread" data-scene-thread>'
+        f"<h2>Comments on {scene}</h2>"
+        '<ul class="art-comments" aria-label="Scene comments"></ul>'
+        f'<form class="art-comment"><label>Comment on scene {scene}'
+        '<textarea maxlength="4000" rows="2"></textarea></label>'
+        '<button type="submit">Add comment</button>'
+        '<p class="art-status" role="status"></p></form>'
+        f'<p class="variant-links">Comments here are about the scene as a whole{reading}.</p>'
+        "</section>"
+    )
     previous_value = escape((selected or {}).get("image") or "", quote=True)
     content = (
-        f'<h1>{scene} · render variants</h1><p><a href="/storybook/{slug}/scenes">'
-        "← All scenes</a></p>"
-        f'<div class="scene-compare"><section class="scene-spec project-document">'
-        f"<h2>Scene spec</h2>{spec_html}</section>"
-        f'<section class="scene-selected"><h2>Selected</h2>{selected_html}</section></div>'
-        f'<section id="variants" data-scene="{scene}" data-previous="{previous_value}">'
-        f"<h2>Variants ({len(data['variants'])})</h2>"
-        + (
-            '<div class="art-grid">' + "".join(cards) + "</div>"
-            if cards
-            else "<p>No recorded attempts for this scene.</p>"
-        )
+        f"<h1>{scene} · render variants</h1>"
+        + scene_pager(slug, scene, order)
+        + '<div class="scene-workspace">'
+        '<aside class="scene-spec-panel" aria-label="Scene spec">'
+        '<details class="scene-spec project-document" open>'
+        f"<summary>Spec{' · ' + escape(spec_name) if spec_name else ''}</summary>"
+        f"{spec_html}</details></aside>"
+        '<div class="scene-main">'
+        + strip_html
+        + compare
+        + selection_note
+        + "</div></div>"
+        + f'<section id="variants" data-scene="{scene}" data-previous="{previous_value}">'
+        f"<h2>Attempt details ({len(variants)})</h2>"
+        + ('<div class="art-grid">' + "".join(cards) + "</div>" if cards else "")
         + "</section>"
         + composed
-        + '<script src="/static/variants.js" defer></script>'
+        + scene_thread
+        + scene_pager(slug, scene, order)
+        + '<script src="/static/drafts.js" defer></script>'
+        '<script src="/static/variants.js" defer></script>'
     )
     return book_page(
         slug, title, files, "scenes", f"{scene} · {title}", content, workspace=False
+    )
+
+
+def json_block(value) -> str:
+    return f"<pre>{escape(json.dumps(value, ensure_ascii=False, indent=2))}</pre>"
+
+
+@router.get("/scenes/{scene}/attempts/{version}")
+def receipt_page(slug: str, scene: str, version: str):
+    """One render receipt, read-only: status, time, inputs, checks and the raw record."""
+    folder, title, files = book_folder(slug)
+    check_scene(scene)
+    if not VERSION.fullmatch(version):
+        raise HTTPException(404, "Attempt not found")
+    path = folder / "renders" / scene.lower() / "attempts" / f"{version}.json"
+    try:
+        path = project_file(folder, path.relative_to(folder).as_posix())
+    except ValueError:
+        raise HTTPException(404, "Attempt not found") from None
+    entry = read_receipt(folder, path)
+    data = scene_variants(folder, files, scene)
+    entry["selected"] = any(
+        item["version"] == version and item["selected"] for item in data["variants"]
+    )
+    try:
+        raw = read_json(path)
+    except (OSError, ValueError) as error:
+        raw = {"error": f"Cannot read the receipt: {error}"}
+    checks = ""
+    checks_path = entry.get("checks")
+    if isinstance(checks_path, str):
+        try:
+            checks_file = project_file(folder, checks_path)
+            checks = (
+                f"<h2>Checks · <code>{escape(checks_path)}</code></h2>"
+                + json_block(read_json(checks_file))
+            )
+        except (OSError, ValueError):
+            checks = f"<h2>Checks</h2><p>Not available: <code>{escape(checks_path)}</code></p>"
+    inputs = "".join(f"<li>{input_link(slug, folder, item)}</li>" for item in entry["inputs"])
+    back = f"/storybook/{slug}/scenes/{scene}#attempt-{version}"
+    content = (
+        f"<h1>{scene} {escape(version)} · receipt</h1>"
+        f'<p><a href="{back}">← Back to {scene} {escape(version)}</a></p>'
+        f"<p><code>{escape(entry['receipt'])}</code>"
+        + (" · selected for the next build" if entry["selected"] else "")
+        + "</p>"
+        '<div class="receipt-layout">'
+        + figure(slug, entry["image"], f"{scene} {version}")
+        + "<div>"
+        + describe(entry)
+        + (f"<h2>Inputs</h2><ul>{inputs}</ul>" if inputs else "<p>No recorded inputs.</p>")
+        + (
+            f'<p><a href="{material(slug, entry["prompt"])}">Prompt · '
+            f"{escape(entry['prompt'])}</a></p>"
+            if entry.get("prompt")
+            else ""
+        )
+        + "</div></div>"
+        + checks
+        + '<details class="receipt-raw"><summary>Full receipt (JSON)</summary>'
+        + json_block(raw)
+        + "</details>"
+    )
+    return book_page(
+        slug,
+        title,
+        files,
+        "scenes",
+        f"{scene} {version} receipt · {title}",
+        content,
+        workspace=False,
     )

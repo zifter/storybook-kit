@@ -1,9 +1,9 @@
 const artbook = document.querySelector("#artbook");
+const artbookBook = document.querySelector(".book-tree").dataset.book;
 
-async function saveArtbook(card, control, operation) {
-  const status = card.querySelector(".art-status");
+async function saveArtbook(status, control, operation) {
   control.disabled = true;
-  status.textContent = "";
+  status.textContent = "Saving…";
   try {
     await operation();
   } catch (error) {
@@ -14,18 +14,29 @@ async function saveArtbook(card, control, operation) {
 }
 
 async function editArtbook(card, path, method, data) {
-  const response = await fetch(
-    `${location.pathname}/items/${card.dataset.item}/${path}`,
-    {
+  let response, result;
+  try {
+    response = await fetch(`${location.pathname}/items/${card.dataset.item}/${path}`, {
       method,
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ board_version: artbook.dataset.version, ...data }),
-    },
-  );
-  const result = await response.json();
+    });
+    result = await response.json();
+  } catch {
+    throw Error("Cannot reach Studio. Nothing was saved; try again.");
+  }
   if (!response.ok)
     throw Error(typeof result.detail === "string" ? result.detail : "Could not save.");
   return result;
+}
+
+for (const form of artbook.querySelectorAll(".art-comment")) {
+  const card = form.closest(".art-card");
+  window.StudioDrafts.attach(
+    form.querySelector("textarea"),
+    `${artbookBook}:artbook:${artbook.dataset.version}:${card.dataset.item}`,
+    form.querySelector(".art-status"),
+  );
 }
 
 artbook.addEventListener("submit", (event) => {
@@ -33,24 +44,28 @@ artbook.addEventListener("submit", (event) => {
   if (!form.matches(".art-comment")) return;
   event.preventDefault();
   const card = form.closest(".art-card");
+  const status = form.querySelector(".art-status");
   const input = form.querySelector("textarea");
   const text = input.value.trim();
   if (!text) {
-    card.querySelector(".art-status").textContent = "Write a comment.";
+    window.StudioDrafts.invalid(status, "Write a comment first.");
     return;
   }
   if (form.savedText !== text) {
     form.savedText = text;
     form.commentId = crypto.randomUUID();
   }
-  saveArtbook(card, event.submitter || form.querySelector("button"), async () => {
+  saveArtbook(status, event.submitter || form.querySelector("button"), async () => {
     const comment = await editArtbook(card, "comments", "POST", { id: form.commentId, text });
     const row = document.createElement("li");
     row.textContent = comment.text;
     card.querySelector(".art-comments").append(row);
-    if (input.value.trim() === text) input.value = "";
+    if (input.value.trim() === text) {
+      input.value = "";
+      window.StudioDrafts.clear(input);
+    }
     form.savedText = null;
-    card.querySelector(".art-status").textContent = "Comment saved.";
+    status.textContent = "Comment saved.";
   });
 });
 
@@ -58,7 +73,8 @@ artbook.addEventListener("click", (event) => {
   const button = event.target.closest(".style-choice");
   if (!button || button.getAttribute("aria-pressed") === "true") return;
   const card = button.closest(".art-card");
-  saveArtbook(card, button, async () => {
+  const status = card.querySelector(".art-select-status");
+  saveArtbook(status, button, async () => {
     const review = await editArtbook(card, "selection", "PUT", {
       previous: artbook.dataset.selected || null,
     });
@@ -74,6 +90,6 @@ artbook.addEventListener("click", (event) => {
         artbook.querySelector(".art-current-style strong").textContent =
           option.querySelector("h3").textContent;
     });
-    card.querySelector(".art-status").textContent = "Selection saved.";
+    status.textContent = "Style selection saved.";
   });
 });

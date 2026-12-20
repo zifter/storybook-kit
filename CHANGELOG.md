@@ -7,6 +7,71 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-20
+
+Storybook Studio fixes from a UX audit of two real books: Studio now says which version
+is on screen and whether it is safe to use for the next step.
+
+### Added
+
+- Book overview with decisions and evidence: the stage and next step
+  (`story_check.py status`), the brief, the owner's text approval and self-check per
+  language (including languages the brief asks for that have no translation), whether
+  each built edition has the same words as the current manuscript, the cast approval,
+  turnaround and expression sheets and the height line-up, the chosen style, and the
+  project audit next to the publishing check (`--require-approval`), with dates and
+  loading, error and retry states. Unknown, missing, stale and invalid look different.
+  The same data as JSON at `/storybook/<book>/api/review` and `/api/audit`.
+- "Current manuscript" and "Built edition" labels with file, language, approval and
+  source version; "N scenes differ" links when they disagree.
+- Versions and changes per language (`/storybook/<book>/versions`): current, approved
+  and built markers, earlier versions read-only with a label, and a scene-by-scene
+  word diff of any two versions or of a version and the built edition.
+- A standalone page for the built edition (*Open separately*) whose separate image
+  files load through Studio, so external-assets editions show every image; language
+  links inside an edition stay in Studio.
+- A receipt page per render attempt (`/scenes/<S01>/attempts/<v02>`) with status,
+  times, inputs, checks and the full record, linked from every attempt card.
+- Scene comparison: the spec stays in view next to a strip of every attempt and two
+  equal images (the selected one first, any two by `?a=&b=`), previous and next scene,
+  counts that separate images from failures, and a named selected image that has no
+  matching receipt.
+- Cast page: turnaround sheets, expression sheets (`<character>-expressions`) and the
+  height line-up (`lineup`; legacy `family-height` and `scale`) together, each with its
+  place in the cast approval and review notes from earlier board versions.
+- `build_edition.py --external-assets` records `source` (the manuscript and the
+  `text_sha256` of its words) in `edition.json`.
+- `tests/studio/fixture_library.py`, a synthetic library for Studio tests and
+  screenshots, and tests that follow every generated link.
+
+### Changed
+
+- Library cards say "Edition available" or "No edition yet" and the next step,
+  and list every language.
+- Navigation names: Cast, Current manuscript, Versions and changes, Character studies,
+  Scene studies, Render variants, Built edition, Contact sheet.
+- Comment drafts are kept in the browser per target until saved, validation clears
+  once corrected, statuses sit next to their control, and failed loads offer Retry.
+  Select reads "Select S01 v02 for the next build" and says editions already built
+  stay unchanged. The paragraph editor reads "Save as new version", names the new
+  file and says when the change leaves the text unapproved.
+- The language and the scene in view carry over between the manuscript, the built
+  edition, the overview and the versions page; the primary manuscript declares its
+  language.
+- Raw HTML files may load images from the same book (`img-src 'self' data:`, still
+  sandboxed without scripts), so a contact sheet saved as one image displays.
+- The contact sheet view shows the selected scenes in reading order and a single-image
+  sheet as a whole, and names a missing image or an unreadable sheet.
+- Page requests that fail get an error page with a way back; API errors stay JSON.
+  The skip link goes to the book content; focus outlines and field borders are
+  stronger; a document title in an edition without `<head>` is no longer shown twice.
+
+### Unchanged
+
+- The book format (`schema_version` 1), every file Studio writes and its formats,
+  script paths and flags; `edition.json` only gains the optional `source` field.
+- Studio still listens on 127.0.0.1 only.
+
 ## [0.9.0] - 2026-12-20
 
 Fixes from dogfooding the v0.8.0 story pipeline on a real family book.
@@ -283,7 +348,9 @@ Last version before release tags; pinned by commit (for example by Libra).
   `schema_version` 1), catalog metadata, translations, and the self-contained and
   `--external-assets` edition builds.
 
-[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.10.0
+[0.9.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.9.0
 [0.8.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.8.0
 [0.7.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.7.0
 [0.6.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.6.0

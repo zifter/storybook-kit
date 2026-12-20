@@ -25,7 +25,9 @@ context: |
   `uv run studio.py --library <dir>`) is the one part with third-party
   dependencies (FastAPI, uvicorn, markdown-it-py), pinned in its PEP 723
   header and studio.py.lock; it binds 127.0.0.1 only and writes books only in
-  the Kit's own formats. Its UI is in English.
+  the Kit's own formats. Its UI is in English. It reports the Kit's checks by
+  importing the skills' scripts (story_text, approval, story_check) and running
+  audit_project.py, and never records an approval itself.
   Regressions: python3 -B -m unittest discover -s tests -v
   Studio regressions: tests/studio (see README Development).
   CI (GitHub Actions): unit tests on Python 3.11, every script entry point on
