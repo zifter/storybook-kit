@@ -105,9 +105,9 @@ class LibraryTest(StudioCase):
         page = self.client.get("/")
         self.assertEqual(page.status_code, 200)
         self.assertIn("Island", page.text)
-        self.assertIn("Ready to read", page.text)
+        self.assertIn("Edition available", page.text)
         self.assertIn("&lt;New book&gt;", page.text)
-        self.assertIn("In progress", page.text)
+        self.assertIn("No edition yet", page.text)
         self.assertIn("broken", page.text)
         self.assertNotIn("unmanaged", page.text)
         self.assertNotIn("/editor", page.text)
@@ -250,7 +250,7 @@ class VariantsTest(StudioCase):
         compositions = {c["version"]: c["receipts"] for c in data["compositions"]}
         self.assertEqual(compositions, {"v01": [self.v01], "v02": [self.v02]})
         page = self.client.get("/storybook/duck/scenes/S01").text
-        self.assertIn("Select this variant", page)
+        self.assertIn("Select S01 v02 for the next build", page)
         self.assertIn("An egg.", page)
         self.assertEqual(self.client.get("/storybook/duck/scenes/X1").status_code, 404)
 
@@ -375,7 +375,7 @@ class TranslationsTest(StudioCase):
 
     def test_library_shows_the_languages(self):
         self.make_book()
-        self.assertIn("en · ru", self.client.get("/").text)
+        self.assertIn("EN · RU", self.client.get("/").text)
 
     def test_manuscript_language_switch(self):
         self.make_book()

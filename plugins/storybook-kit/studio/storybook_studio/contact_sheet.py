@@ -1,4 +1,8 @@
-"""Read illustration cards from Storybook Kit's HTML contact sheet."""
+"""Read illustration cards from Storybook Kit's HTML contact sheet.
+
+A sheet is either one figure per scene (image and caption) or a single raster of the
+whole sheet (`<img src="contact-sheet.jpg">`, as the Kit writes with Pillow).
+"""
 
 import re
 from dataclasses import dataclass, field
@@ -13,6 +17,7 @@ class Illustration:
     source: str = ""
     alt: str = ""
     caption_parts: list[str] = field(default_factory=list)
+    whole: bool = False  # a lone image outside a figure: the whole sheet as one raster
 
     @property
     def caption(self) -> str:
@@ -30,6 +35,12 @@ class ContactSheet(HTMLParser):
         if tag == "figure":
             self.current = Illustration()
             self.in_caption = False
+        elif tag == "img" and self.current is None:
+            image = dict(attrs)
+            if image.get("src"):
+                self.cards.append(
+                    Illustration(source=image["src"], alt=image.get("alt") or "", whole=True)
+                )
         elif tag == "img" and self.current and not self.current.source:
             image = dict(attrs)
             self.current.source = image.get("src") or ""

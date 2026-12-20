@@ -33,7 +33,7 @@ from urllib.parse import unquote, urlsplit
 from project_files import LANGUAGE, project_path, read_project, translation, translations
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "story-write/scripts"))
-from story_text import COMMENT, manuscript_problems  # noqa: E402
+from story_text import COMMENT, manuscript_problems, words_digest  # noqa: E402
 
 SCENE = re.compile(r"^## (S[0-9]+) \| (.+?) \| (.+)$", re.MULTILINE)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^()\s]+)\)")
@@ -206,6 +206,8 @@ def read_book(project_dir, preview=False, language=None):
         "title": title,
         "credit": credit.strip(),
         "scenes": scenes,
+        # The text this edition was built from, as approval.py hashes it.
+        "source": {"manuscript": manuscript_path, "text_sha256": words_digest(raw)},
     }
 
 
@@ -333,6 +335,8 @@ def external_edition(book, suffix="", listed=None):
     manifest.update(
         title=book["title"], credit=book["credit"], html=html, scenes=entries
     )
+    if book.get("source"):
+        manifest["source"] = book["source"]
     if listed:
         manifest["translations"] = listed
     files[f"edition{suffix}.json"] = (

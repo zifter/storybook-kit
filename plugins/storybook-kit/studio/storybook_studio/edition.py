@@ -52,7 +52,7 @@ CONTAINERS = {
     "thead",
     "ul",
 }
-IGNORE = {"head", "script", "style", "template", "iframe", "object", "svg", "math", "form"}
+IGNORE = {"head", "title", "script", "style", "template", "iframe", "object", "svg", "math", "form"}
 SAFE_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")
 
 

@@ -159,6 +159,10 @@ class ExternalEditionTests(EditionCase):
         self.assertEqual((output / "images/S01.jpg").read_bytes(), self.jpeg)
         self.assertEqual((output / "images/S02.png").read_bytes(), self.png)
         manifest = json.loads((output / "edition.json").read_text(encoding="utf-8"))
+        # The source names the manuscript and the approval digest of its words.
+        source = manifest.pop("source")
+        self.assertEqual(source["manuscript"], "manuscript/v02.md")
+        self.assertRegex(source["text_sha256"], "^[0-9a-f]{64}$")
         self.assertEqual(
             manifest,
             {

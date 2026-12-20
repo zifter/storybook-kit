@@ -37,15 +37,19 @@
     return comments;
   }
 
-  function feedback(label, { scene = null, block = null } = {}) {
+  function feedback(label, { scene = null, block = null, key = "" } = {}) {
     const panel = make("details", undefined, "workspace-panel");
     const status = make("p", "", "workspace-status");
     status.setAttribute("role", "status");
     const list = make("ul", undefined, "workspace-comments");
     const form = make("form");
-    const inputLabel = make("label", "Comment");
+    const inputLabel = make(
+      "label",
+      scene ? `Comment on scene ${scene}`
+        : key.startsWith("paragraph-") ? `Comment on paragraph ${key.slice("paragraph-".length)}`
+        : "Comment",
+    );
     const input = make("textarea");
-    input.required = true;
     input.maxLength = 4000;
     input.rows = 2;
     inputLabel.append(input);
@@ -54,7 +58,9 @@
     const quote = make("blockquote", "", "workspace-quote");
     quote.hidden = true;
     form.append(quote, inputLabel, submit);
-    panel.append(make("summary", label), list, form, status);
+    form.append(status);
+    panel.append(make("summary", label), list, form);
+    window.StudioDrafts?.attach(input, `${book}:${artifact}:${scene || ""}:${key}`, status);
     let anchor = null;
 
     function showComments(items) {
@@ -65,20 +71,39 @@
       }).map((entry) => {
         const row = make("li");
         if (entry.anchor) row.append(make("blockquote", entry.anchor.exact, "workspace-quote"));
+        const attempt = /^renders\/[^/]+\/attempts\/(v[0-9]+)\.json$/.exec(entry.artifact || "");
+        if (scene && attempt) {
+          // A comment on one render attempt: say which, and link back to its card.
+          const link = make("a", `On ${scene} ${attempt[1]}`);
+          link.href = `/storybook/${book}/scenes/${scene}#attempt-${attempt[1]}`;
+          const label = make("p", undefined, "workspace-target");
+          label.append(link);
+          row.append(label);
+        }
         row.append(make("p", entry.text));
         return row;
       }));
       if (block) block.count(list.childElementCount);
     }
 
-    panel.addEventListener("toggle", async () => {
-      if (!panel.open) return;
+    async function refreshPanel() {
       try {
         showComments(await loadComments());
+        if (status.dataset.loadError) {
+          status.replaceChildren();
+          delete status.dataset.loadError;
+        }
       } catch {
         comments = undefined;
-        status.textContent = "Could not load comments.";
+        const retry = make("button", "Retry");
+        retry.type = "button";
+        retry.addEventListener("click", refreshPanel);
+        status.dataset.loadError = "true";
+        status.replaceChildren("Could not load the comments. ", retry);
       }
+    }
+    panel.addEventListener("toggle", () => {
+      if (panel.open) refreshPanel();
     });
 
     let pendingKey;
@@ -86,24 +111,31 @@
     form.addEventListener("submit", async (event) => {
       event.preventDefault();
       const text = input.value.trim();
-      if (!text || submit.disabled) return;
+      if (submit.disabled) return;
+      if (!text) {
+        window.StudioDrafts?.invalid(status, "Write a comment first.");
+        return;
+      }
       const key = JSON.stringify([text, anchor]);
       if (key !== pendingKey) {
         pendingKey = key;
         pendingId = crypto.randomUUID();
       }
       submit.disabled = true;
-      status.textContent = "";
+      status.textContent = "Saving…";
       try {
         await request("/comments", "POST", { id: pendingId, artifact, scene, text, anchor });
         comments = undefined;
-        showComments(await loadComments());
-        if (input.value.trim() === text) input.value = "";
+        if (input.value.trim() === text) {
+          input.value = "";
+          window.StudioDrafts?.clear(input);
+        }
         pendingKey = undefined;
         status.textContent = "Comment saved.";
+        showComments(await loadComments());
       } catch (error) {
         comments = undefined;
-        status.textContent = error.message;
+        status.textContent = `${error.message} Your text is still here.`;
       } finally {
         submit.disabled = false;
       }
@@ -163,6 +195,7 @@
       excerptButton.type = "button";
       excerptButton.hidden = true;
       const discussion = feedback("Paragraph comments", {
+        key: `paragraph-${number}`,
         block: {
           matches: (anchor) => anchor?.paragraph === number && paragraph.textContent.includes(anchor.exact),
           count: (count) => {
@@ -253,15 +286,17 @@
     input.required = true;
     input.maxLength = 1_000_000;
     label.append(input);
-    const submit = make("button", "Save");
+    const submit = make("button", "Save as new version");
     const retry = make("button", "Retry");
     const cancel = make("button", "Cancel");
     retry.type = cancel.type = "button";
     const actions = make("div", undefined, "workspace-form-actions");
     actions.append(submit, retry, cancel);
+    const note = make("p", "", "workspace-save-note");
+    note.hidden = true;
     const status = make("p", "", "workspace-status");
     status.setAttribute("role", "status");
-    form.append(label, actions, status);
+    form.append(label, note, actions, status);
     row.after(form);
     trigger.setAttribute("aria-expanded", "true");
     let initial;
@@ -282,6 +317,13 @@
         const result = await request(`${path}?revision=${revision}${langQuery ? "&" + langQuery : ""}`);
         initial = result.text;
         input.value = initial;
+        const consequence = {
+          approved: " The words change, so the owner's approval no longer covers the text until it is approved again.",
+          stale: " The current text is not covered by an owner approval.",
+          missing: " The text is not approved yet.",
+        }[result.approval] || "";
+        note.textContent = `Saving writes ${result.next_version} and makes it the current text; ${result.path} stays as it is.${consequence}`;
+        note.hidden = false;
         input.rows = Math.max(3, Math.min(7, Math.ceil(initial.length / 80)));
         label.hidden = submit.hidden = false;
         submit.disabled = true;

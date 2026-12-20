@@ -74,7 +74,9 @@ itself, such as Libra, add `--external-assets` and pass a new directory as
 an `index.html` reader with relative image links, and `edition.json`: `schema_version`,
 `id`, `title`, `credit`, `html`, and `scenes` in reading order, each with `id`,
 `heading`, `alt`, plain-text `paragraphs`, `image` (relative path or null) and pixel
-`width` and `height`. Point `artifacts.edition` at the current `edition.json`; leave
+`width` and `height`, plus `source`: the `manuscript` it was built from and the
+`text_sha256` of its words as `approval.py` hashes them, so Studio and the agent can
+tell whether the edition still matches the current text. Point `artifacts.edition` at the current `edition.json`; leave
 `artifacts.preview` on the self-contained HTML. A book with
 [translations](../story-workflow/references/project.md#translations) gets every
 language in the same directory: the shared `images/`, `edition.json` and
