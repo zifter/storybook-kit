@@ -7,6 +7,54 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-20
+
+### Added
+
+- A story pipeline from an idea to an approved manuscript, with five new skills:
+  `story-brief` (ask and confirm the reader, occasion, read-aloud time, genre, plot
+  type, real places and people, companions, franchise requests, tone, things to
+  avoid, languages, names and style source; `brief/vNN.md`), `story-research`
+  (facts of a real place in `references/setting-vNN.md`), `story-plan` (two or three
+  concepts for the owner to choose, then a beat sheet with pages and word budget),
+  `story-approve` (show the full text and record the owner's approval; illustration
+  stages wait for it) and `story-translate` (translations of the same book, checked).
+- Story rules `story-write/references/story-rules.md` and `story-rules.json`: 23
+  checkable rules (brief match, length, sentence length, vocabulary, desire,
+  obstacle, active hero, progress beats, read-aloud rhythm, dialogue, refrain,
+  safety, kind resolution, calm landing, originality, original creature for a
+  franchise request, public domain, real setting, scene headings, visible action,
+  names, facts, scene budget).
+- `story-write/scripts/story_check.py` (stdlib): `brief`, `target` (read-aloud
+  minutes to words per language), `stats`, `outline`, `report` (scored rules
+  checklist with word count and read-aloud minutes; `--write` records
+  `checks/manuscript-vNN.json` and `.md`) and `translation` (scenes, word count,
+  read-aloud ratio, names and rhythm of a translation).
+- `story-approve/scripts/approval.py`: `record` writes `manuscript_approval` (path,
+  SHA-256 of the read-aloud words, date) to `project.json` or a translation entry;
+  `check [--primary]` exits 1 unless the texts are approved and unchanged.
+- `audit_project.py`: an `approval` section in the report and `--require-approval`.
+  A stale or malformed approval is a problem; a missing one is a warning when
+  render receipts exist and a problem only with `--require-approval`.
+- `retro.py timeline`: the signal `renders_before_approval`.
+- A synthetic fixture `tests/fixtures/story/` and `tests/test_story.py`.
+
+### Changed
+
+- `story-workflow` runs brief, research, plan, write with self-review, approval and
+  translation before any illustration stage. `story-write` drafts from the beat sheet
+  and self-reviews; scene anchoring moves after approval. `story-references`,
+  `story-artbook`, `story-render` and `story-imagegen` check the approval first, and
+  the art book waits for the owner's style choice.
+- `story-retro`'s stage checklist and known failure patterns point at the new rules
+  and add the franchise-creature lesson.
+
+### Unchanged
+
+- Existing books stay valid: `manuscript_approval` and the new artifact keys are
+  optional, `schema_version` stays 1, and the audit's exit code for a book without
+  an approval is the same unless `--require-approval` is given.
+
 ## [0.7.0] - 2026-12-20
 
 ### Added
@@ -83,7 +131,8 @@ Last version before release tags; pinned by commit (for example by Libra).
   `schema_version` 1), catalog metadata, translations, and the self-contained and
   `--external-assets` edition builds.
 
-[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/zifter/storybook-kit/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.8.0
 [0.7.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.7.0
 [0.6.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.6.0
 [0.5.0]: https://github.com/zifter/storybook-kit/releases/tag/v0.5.0

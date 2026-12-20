@@ -9,6 +9,12 @@ This stage turns planned jobs into images. It does not decide what to draw: the
 [render stage](../story-render/SKILL.md) composes each prompt and job, and the
 [review stage](../story-review/SKILL.md) accepts or rejects the result.
 
+Every image waits for the [manuscript approval gate](../story-approve/SKILL.md#3-the-gate):
+before the first call for a book, run
+`python3 <skill-dir>/../story-approve/scripts/approval.py check <book> --primary` and stop
+on a non-zero exit. The style follows the owner's choice from the art book, never a
+default.
+
 ## 1. Pick the backend for this agent
 
 Scripts are named relative to `<skill-dir>`, the folder that holds this SKILL.md (for example the plugin cache of the host). Run them with that path from the workspace that holds the book, with Python 3.11 or newer: the book path stays relative to your working directory.

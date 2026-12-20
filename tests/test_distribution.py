@@ -15,13 +15,18 @@ ROOT = Path(__file__).resolve().parents[1]
 PLUGIN = ROOT / "plugins/storybook-kit"
 SKILLS = PLUGIN / "skills"
 EXPECTED_SKILLS = {
+    "story-approve",
     "story-artbook",
+    "story-brief",
     "story-imagegen",
+    "story-plan",
     "story-references",
     "story-render",
+    "story-research",
     "story-retro",
     "story-review",
     "story-studio",
+    "story-translate",
     "story-workflow",
     "story-write",
 }

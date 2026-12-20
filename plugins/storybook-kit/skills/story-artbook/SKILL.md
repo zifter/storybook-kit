@@ -5,6 +5,8 @@ description: Build an art book with visual studies and observable scene criteria
 
 # Build an art book
 
+Start only after the [manuscript approval gate](../story-approve/SKILL.md#3-the-gate) passes. The style comes from the owner: use the brief's Style reference. If it is open or says "propose options", show two or three treatments on the board and wait for the owner's choice; never pick a style alone unless the owner explicitly left it to you (a real lesson: a style chosen without asking was replaced by the owner's reference image, and every render in it was redone).
+
 Use the current manuscript, scenes, and [reference register](../story-workflow/references/project.md). If the visual direction is open, compare two or three treatments of the same scene with its action, character, and viewpoint held constant. If the style is specified, start with the needed studies. Use an available image tool to create the requested samples or flag which images still need rendering.
 
 ## Make the direction visible
@@ -17,7 +19,7 @@ Start the cast with one lineup image: all main characters side by side on a plai
 
 Give every character in the [register](../story-workflow/references/characters.md) a dedicated reference and link its states to the relevant board cards. Give recurring places and props from the [world register](../story-workflow/references/world.md) a reference card when several scenes show them. Review that coverage before handing the board off for the full illustration series.
 
-Judge the study at reading size and thumbnail size. Record the medium, palette, proportions, lighting, and room for variation. Specify where detail belongs, which areas stay quiet, and which recurring props or silhouettes must stay recognizable. Point to a specific approved image and version when handing off. Present the board for approval when the user retained the choice. If visuals are unavailable, label it a text-only draft.
+Judge the study at reading size and thumbnail size. Record the medium, palette, proportions, lighting, and room for variation. Specify where detail belongs, which areas stay quiet, and which recurring props or silhouettes must stay recognizable. Point to a specific approved image and version when handing off. Present the board for approval unless the owner explicitly left the choice to you. If visuals are unavailable, label it a text-only draft.
 
 For each scene, identify the visible subjects and their states, the exact reference versions, the action and details a reader must see, any reveal to hold back, the format, and any area needed for text. Express requirements as observable criteria. For example, a scene viewed in profile can require a brass-buttoned cap and a rust-red scarf.
 

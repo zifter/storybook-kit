@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "id": "glim-trail",
+  "title": "Lev and Glim on the Goddess Trail",
+  "genre": "adventure",
+  "age": "5-7",
+  "language": "en",
+  "summary": "Six-year-old Lev leads Dad and his tiny glowing friend Glim up a real coastal trail in Cyprus to see the whole bay from the top.",
+  "artifacts": {
+    "brief": "brief/v02.md",
+    "setting": "references/setting-v01.md",
+    "concepts": "plan/concepts-v01.md",
+    "outline": "plan/outline-v01.md",
+    "manuscript": "manuscript/v02.md"
+  },
+  "translations": [
+    {
+      "language": "ru",
+      "title": "Лёва и Глим на тропе Афродиты",
+      "summary": "Шестилетний Лёва ведёт папу и крошечного светящегося друга Глима по настоящей тропе на Кипре, чтобы увидеть с вершины весь залив.",
+      "manuscript": "manuscript/v02.ru.md"
+    }
+  ]
+}

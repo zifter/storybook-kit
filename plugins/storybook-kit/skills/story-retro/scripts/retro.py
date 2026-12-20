@@ -325,7 +325,7 @@ def signal(stage, kind, count, evidence, note):
     return {"stage": stage, "kind": kind, "count": count, "evidence": evidence, "note": note}
 
 
-def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings):
+def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, approval=None):
     signals = []
     for key, (stage, _) in FAMILIES.items():
         if key == "artbook_board":
@@ -387,6 +387,18 @@ def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings):
                        sorted({c["source"] for c in late}),
                        f"text or brief comments made after the first render ({starts[0]})")
             )
+    approved_on = approval.get("approved_on") if isinstance(approval, dict) else None
+    early = [
+        r["path"] for j in jobs for r in j["receipts"]
+        if not isinstance(approved_on, str) or (r["created_at"] and r["created_at"][:10] < approved_on)
+    ]
+    if early:
+        signals.append(
+            signal("story", "renders_before_approval", len(early), early,
+                   f"generator calls before the manuscript was approved ({approved_on})"
+                   if isinstance(approved_on, str)
+                   else "generator calls, but project.json has no manuscript_approval")
+        )
     for stage, count in sorted(Counter(c["stage"] for c in comments).items()):
         signals.append(signal(stage, "comments", count,
                               sorted({c["source"] for c in comments if c["stage"] == stage}),
@@ -451,7 +463,8 @@ def timeline(root, notes, audit):
         "events": events,
         "audit": audit_report,
         "siblings": siblings,
-        "signals": collect_signals(versions, boards, reviews, comments, jobs, audit_report, siblings),
+        "signals": collect_signals(versions, boards, reviews, comments, jobs, audit_report, siblings,
+                                   project.get("manuscript_approval")),
     }
 
 

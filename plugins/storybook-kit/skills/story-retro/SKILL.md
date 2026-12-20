@@ -31,12 +31,14 @@ choices; every render receipt per job with status, style and the selected attemp
 Studio and art-book comments classified by stage; a dated event list; the current
 audit result; other books in the same library that look like this book in another
 language; and `signals`, counts per stage such as `manuscript_revisions`,
-`style_changed`, `scene_regenerations`, `text_feedback_after_renders` and
-`split_translation`. Add `--no-audit` to skip the audit and `--output <file>` to save
+`style_changed`, `scene_regenerations`, `text_feedback_after_renders`,
+`renders_before_approval` (generator calls before `manuscript_approval`, or with
+none) and `split_translation`. Add `--no-audit` to skip the audit and `--output <file>` to save
 it next to the report.
 
-Signals are leads, not findings. Then read the files they point at, the notes, and
-`story.md` and `review.md` if present.
+Signals are leads, not findings. Then read the files they point at, the notes,
+`story.md` and `review.md` if present, and for books made with the story pipeline
+the brief, `plan/`, the `checks/` reports and the approval.
 
 ## 2. Find the problems by stage
 

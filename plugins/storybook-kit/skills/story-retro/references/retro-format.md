@@ -4,27 +4,32 @@
 
 | Stage | Evidence to read | Ask |
 | --- | --- | --- |
-| `intake` | `brief/` versions, `story.md`, first comments, notes | Were the genre, plot type, reader age, setting, languages, style source and approval points confirmed with the owner before writing? |
-| `story` | `manuscript/` versions, scene spec versions, text comments, `text_feedback_after_renders` | Why was each version replaced? Was the text approved before images were made? |
-| `references` | `references/` versions, `world/index.json`, comments on places | Is the setting a real place? Was it researched before the text described it? |
+| `intake` | `brief/` versions, `story.md`, first comments, notes; `story_check.py brief` result | Was the brief confirmed (`Status: confirmed`, no open questions) before writing? Were the genre, plot type, reader age, read-aloud time, setting, real places, franchise requests, languages, names and style source asked, not assumed? |
+| `story` | `plan/` concepts and outline, `manuscript/` versions, `checks/` reports, scene spec versions, text comments, `manuscript_approval`, `text_feedback_after_renders`, `renders_before_approval` | Did the owner choose a concept? Did the self-review pass every `must` rule, and which rules did the owner's feedback hit anyway? Why was each version replaced? Was the full text approved before images were made? |
+| `references` | `references/setting-*.md`, `references/` versions, `world/index.json`, comments on places | Is the setting a real place? Was it researched before the text described it, and do the scenes use those details? |
 | `style` | `artbook/` versions, boards and reviews, `style_changed` | Who chose the style? Did the owner have a reference image? How many renders used a style that was later replaced? |
 | `characters` | `characters/index.json`, character cards and their review comments, character jobs | Did characters drift between scenes or need redraws? Was a lineup approved before scenes? |
 | `imagegen` | receipts per job, `scene_regenerations`, `*_failed_calls`, variant comments | Why was each rejected attempt rejected: process (wrong input) or generator (bad output)? |
 | `audit` | `audit` in the timeline, editions | Did the audit or build fail, and was it run before the owner saw the book? |
-| `translation` | `translations`, `.<lang>.` files, `split_translation` | Is every language part of one book? Do translations share scene IDs? |
+| `translation` | `translations`, `.<lang>.` files, `checks/manuscript-*.<lang>.json`, `split_translation` | Is every language part of one book? Do translations share scene IDs, names and length (`story_check.py translation`)? Was each translation approved? |
 | `other` | anything else | Use only when no stage fits. |
 
 ## Known failure patterns
 
 These came from real books and are the first things to check.
 
-| Pattern | Signal | Root cause to look for |
-| --- | --- | --- |
-| Wrong genre or plot type (a lullaby/song when the owner wanted an adventure) | brief and manuscript rewritten early, first comment rejects the premise | Intake did not confirm genre and plot type |
-| Generic setting instead of a real place (a pine forest instead of a named trail) | references and manuscript revised for the setting | No real-location reference step |
-| Style chosen without asking, replaced by the owner's reference | `style_changed`, renders in the first style rejected | No style-intake step |
-| Images made before the text was approved | `text_feedback_after_renders` | No text approval gate before rendering |
-| Two books instead of one with a language switch | `split_translation` | Languages not checked at intake; translations not used |
+| Pattern | Signal | Root cause to look for | Kit rule that should have caught it |
+| --- | --- | --- | --- |
+| Wrong genre or plot type (a lullaby/song when the owner wanted an adventure) | brief and manuscript rewritten early, first comment rejects the premise | Intake did not confirm genre and plot type | `story-brief` Plot type asked and confirmed; story rule R01 |
+| Generic setting instead of a real place (a pine forest instead of a named trail) | references and manuscript revised for the setting | No real-location reference step | `story-research` before writing; story rule R18 |
+| Style chosen without asking, replaced by the owner's reference | `style_changed`, renders in the first style rejected | No style-intake step | brief Style reference; `story-artbook` waits for the owner's choice |
+| Images made before the text was approved | `text_feedback_after_renders`, `renders_before_approval` | No text approval gate before rendering | `story-approve` gate; `approval.py check --primary`; audit `--require-approval` |
+| Two books instead of one with a language switch | `split_translation` | Languages not checked at intake; translations not used | brief Languages; `story-translate` |
+| A franchise character in the story (the owner asked for a Pokémon) | comments or notes about the creature, a renamed companion between manuscript versions | Franchise request taken literally | brief Franchise requests; story rules R15 and R16: an original creature in that spirit |
+
+When a book followed the story pipeline, read its `checks/` reports too: a rule
+that passed in the self-review but was hit by the owner's feedback is a finding
+about that rule (too loose, or judged without evidence).
 
 ## Report
 
