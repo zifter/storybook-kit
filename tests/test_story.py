@@ -166,7 +166,7 @@ class ReportTests(StoryFixture):
         self.assertTrue(data["ok"])
         self.assertEqual(data["manuscript"], "manuscript/v02.md")
         self.assertEqual(data["score"], {"passed": 25, "applicable": 25, "must_failed": [], "should_failed": [],
-                                         "overridden": []})
+                                         "overridden": [], "advisory_failed": []})
         self.assertEqual(data["stats"]["words"], 300)
         self.assertEqual(data["stats"]["minutes"], 2.3)
         self.assertEqual(data["stats"]["target_words"], [260, 390])

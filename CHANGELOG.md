@@ -7,6 +7,101 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-20
+
+The deferred findings of the v0.8.0 skills audit (the illustration chain, the release
+check and Studio's P1s, and the P2/P3 follow-ups listed in 0.9.0), and the two items
+left from the Studio UX audit (sized image previews and a screen-reader pass).
+
+### Added
+
+- `study_job.py` plans the art book's own images before any scene: style options
+  (without a chosen style), turnaround and expression sheets, the line-up, place and
+  prop cards and the cover, each frozen in `artbook/studies/<id>/attempts/vNN/`.
+  `study_job.py <book> --next` lists the bootstrap steps and the first missing one,
+  and exits 1 while one is missing (F25).
+- One schema for the art-book board and the character register
+  (`story-render/scripts/board_schema.py`), used by the audit, the prompt composer, the
+  study planner and Studio. Cards may be `place` and `prop` (the world register's
+  references); a state's `description` is optional (F23).
+- `compose_prompt.py --candidate <name>` composes another candidate of a scene as a
+  separate job, and `--scope` keeps only the jobs composed now (the rest move to
+  `retired`) (F26).
+- `generate.py` resolves the backend's effective settings (model, size, quality,
+  command) before planning, shows them in the dry run and records them in each receipt
+  as `effective`; a matching result from another backend is `other_backend`, run only
+  with `--rerun-other-backend`. `plan_renders.py --backend` reports the same (F27).
+- `record_attempt.py --begin` opens a `requested` receipt before a host call and
+  prints the prompt and inputs; `--receipt vNN` finishes that receipt; `--not-sent`
+  records references the tool could not attach (the result is then not reused) (F30).
+- `audit_project.py --release` and `build_edition.py --release`: one release check
+  for every deliverable (approvals, catalog, primary language, aligned scenes, a
+  verified illustration per scene, current editions, compatibility), documented once
+  in `story-workflow/references/release.md` and linked from the workflow, review and
+  Studio skills (F32).
+- Rule profiles in `story-rules.json` and the brief's optional `Profile` field
+  (`narrative`, `lyrical`, `explanatory`, `memoir`): the listed story-craft rules
+  become advice (`advisory` in the report, `advisory_failed` in the score) (F16).
+- The report's `age` (value, source and conflicts between the brief and the catalog)
+  and `profile` (F18).
+- `approval_history` in `project.json`: every manuscript and cast approval with its
+  recorded time. Receipts record `approved_text_sha256` and `checks_sha256` (F38).
+- Studio: sized image previews (`/storybook/<book>/preview/<width>/<path>`, Pillow,
+  cached outside the book), editable list fields of the brief, a note of what an edit
+  makes out of date, a *Draft preview* for a separate preview, place and prop sections
+  on the art book, and a screen-reader pass checked on every fixture page.
+
+### Changed
+
+- A composition folder is reused only when all its files (prompt, checks, style, a
+  copy of the spec, the ordered inputs with hashes) are identical; otherwise a new
+  `vNN` is written and an existing folder is never rewritten (F26).
+- `compose_prompt.py` checks a spec's `## Anchor` against the approved scene, names
+  the sections it does not read, keeps non-bullet criteria, describes a state without
+  a `prompt` by its `description`, and stops when a world subject is visible where it
+  does not exist (F24).
+- Images are stored with the suffix of their real format (PNG, JPEG or WebP, read from
+  the bytes). An output that is not a complete image resolves its receipt as `failed`,
+  keeps the bytes as `vNN.output`, and the rest of the batch still runs (F29).
+- `build_edition.py` checks every selected image's bytes and, when the inventory names
+  a receipt, that the image is that receipt's succeeded result; `--preview` leaves such
+  an image out with a note. A single-language build of a translation stops when its
+  scenes differ from the primary's. The default reader wraps its metadata in `<head>`
+  and sets `lang` (F31, F32, F34).
+- The audit checks that the cover is a readable image, that summaries are plain text,
+  that a translation's `edition.json` names files that exist, and that a translated
+  book has a primary `language` equal to the brief's first language; a
+  `compatibility` section warns when the folder name differs from the project ID or the
+  contact sheet is a JPEG (F17, F31, F33, F35).
+- Studio reads one edition family: with `artifacts.edition`, every language reads
+  that build (F34). The title editor is labelled as the catalog title (F33).
+- `Text: supplied` makes the fields that describe an existing story optional and the
+  story-craft rules advisory; `Text: adapted` needs no concepts and checks an outline
+  only when there is one (F09).
+- `Read-aloud time` distinguishes a ceiling (`up to 3 minutes`), a range and an
+  approximate time; translation ratios and sentence averages compare unrounded values
+  (F19).
+- Chinese and Japanese sentence ends are recognised; for languages written without
+  spaces, R02, R03, R11 and R25 take the reviewer's verdict on a timed reading. A
+  refrain must span two scenes, also in a one-scene book (F20).
+- The retrospective compares receipt times with the first recorded approval, reports
+  `undated_receipts`, includes concepts, outline, setting and an unversioned
+  `references/index.md`, lists style revisions, and calls another book a split
+  translation only when it also shares the cast, images or scene shape (F38).
+- Every SKILL.md starts with *At a glance* (needs, stop conditions, outputs); the
+  workflow has a table of resume decisions; story-plan says how an explicit delegation
+  meets the choice requirement (F37).
+
+### Unchanged
+
+- `schema_version` 1, script paths and existing flags and output fields. New manifest
+  fields (`approval_history`) and receipt fields are optional; older books and receipts
+  stay valid, and a receipt without `effective` matches by its backend name.
+- The default audit's exit code, except for broken data it now detects: a cover that is
+  not a readable image, a summary with markup, a translated book without its primary
+  language, or a translation edition that names missing files. The board and register
+  schema is enforced under `--require-references`, and the rest under `--release`.
+
 ## [0.10.0] - 2026-12-20
 
 Storybook Studio fixes from a UX audit of two real books: Studio now says which version

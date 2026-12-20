@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Compare render jobs with local attempt records without calling a generator."""
+"""Compare render jobs with local attempt records without calling a generator.
+
+With --backend the plan also compares the generator that would run (its effective
+model, size and quality) with the one that made a matching result: a result from
+another backend is reported as `other_backend`, never silently reused or redone."""
 
 import sys
 
@@ -20,6 +24,37 @@ from pathlib import Path
 from style_status import project_path, read_object
 
 ASSET_ID = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*", re.IGNORECASE)
+BACKENDS = ("codex-cli", "openai", "command")
+SIZES = {"landscape": "1536x1024", "portrait": "1024x1536", "square": "1024x1024"}
+OPENAI_MODEL = "gpt-image-1"
+
+
+def effective_settings(backend, job, command=None):
+    """What actually reaches the generator for a job: the backend and its resolved
+    model, size and quality, after the backend's defaults are applied."""
+    settings = job.get("settings") or {}
+    if backend == "openai":
+        aspect = str(settings.get("aspect", "landscape")).split()[0]
+        return {
+            "backend": "openai",
+            "model": settings.get("model", OPENAI_MODEL),
+            "size": settings.get("size", SIZES.get(aspect, SIZES["landscape"])),
+            "quality": settings.get("quality", "high"),
+            "inputs": "edits" if job.get("inputs") else "none",
+        }
+    if backend == "codex-cli":
+        return {"backend": "codex-cli", "model": settings.get("model") or "codex default"}
+    if backend == "command":
+        return {"backend": "command", "command": command or ""}
+    return {"backend": backend}
+
+
+def same_backend(receipt, effective):
+    """Did this receipt come from the same backend with the same effective settings?"""
+    if "effective" in receipt:
+        return receipt["effective"] == effective
+    # A receipt from before 0.11.0 names only its backend.
+    return receipt.get("backend") == effective["backend"]
 
 
 def digest(path):
@@ -62,7 +97,7 @@ def verify_result(root, result):
     )
 
 
-def plan_job(root, job):
+def plan_job(root, job, effective=None):
     key = job["id"]
     if not ASSET_ID.fullmatch(key):
         raise ValueError(f"Invalid render ID: {key}")
@@ -70,12 +105,21 @@ def plan_job(root, job):
         current = snapshot(root, job)
     except FileNotFoundError as error:
         missing = Path(error.filename).relative_to(root).as_posix()
-        return {"id": key, "status": "missing_input", "path": missing}
+        entry = {"id": key, "status": "missing_input", "path": missing}
+        if (candidate := (job.get("settings") or {}).get("candidate")) is not None:
+            entry["candidate"] = candidate
+        return entry
     base = {"id": key, **current}
+    if (candidate := (job.get("settings") or {}).get("candidate")) is not None:
+        base["candidate"] = candidate
+    wanted = effective(job) if effective else None
+    if wanted:
+        base["effective"] = wanted
     directory = project_path(root, f"renders/{key}/attempts")
     retry_needed = False
     waiting = False
-    for path in sorted(directory.glob("*.json")):
+    elsewhere = None
+    for path in sorted(directory.glob("v*.json")):
         attempt = read_object(project_path(root, path.relative_to(root).as_posix()))
         if attempt.get("schema_version") != 1:
             raise ValueError(f"Unsupported attempt schema: {path.name}")
@@ -83,19 +127,31 @@ def plan_job(root, job):
         if attempt.get("fingerprint") != current["fingerprint"]:
             continue
         state = attempt["status"]
-        if state == "succeeded" and verify_result(root, attempt.get("result")):
-            return {**base, "status": "reuse", "result": attempt["result"]}
+        receipt = path.relative_to(root).as_posix()
+        complete = not attempt.get("inputs_not_sent")
+        if state == "succeeded" and complete and verify_result(root, attempt.get("result")):
+            if wanted is None or same_backend(attempt, wanted):
+                return {**base, "status": "reuse", "result": attempt["result"], "receipt": receipt}
+            elsewhere = elsewhere or {
+                "result": attempt["result"],
+                "receipt": receipt,
+                "made_by": attempt.get("effective") or {"backend": attempt.get("backend")},
+            }
+            continue
         if state in {"requested", "unknown"}:
             waiting = True
         elif state in {"failed", "succeeded"}:
             retry_needed = True
         elif state != "planned":
             raise ValueError(f"Unknown attempt status: {state}")
-    decision = "reconcile" if waiting else "retry_needed" if retry_needed else "ready"
-    return {**base, "status": decision}
+    if waiting:
+        return {**base, "status": "reconcile"}
+    if elsewhere:
+        return {**base, "status": "other_backend", **elsewhere}
+    return {**base, "status": "retry_needed" if retry_needed else "ready"}
 
 
-def plan(root, plan_path):
+def plan(root, plan_path, effective=None):
     root = root.resolve()
     data = read_object(project_path(root, plan_path))
     if type(data.get("schema_version")) is not int or data["schema_version"] != 1:
@@ -103,10 +159,12 @@ def plan(root, plan_path):
     seen = set()
     jobs = []
     for job in data["jobs"]:
-        if job["id"] in seen:
-            raise ValueError(f"Duplicate render ID: {job['id']}")
-        seen.add(job["id"])
-        jobs.append(plan_job(root, job))
+        key = (job["id"], (job.get("settings") or {}).get("candidate"))
+        if key in seen:
+            raise ValueError(f"Duplicate render ID: {job['id']}"
+                             + (f" candidate {key[1]}" if key[1] is not None else ""))
+        seen.add(key)
+        jobs.append(plan_job(root, job, effective))
     return {"jobs": jobs}
 
 
@@ -116,9 +174,13 @@ def main():
     parser.add_argument(
         "--plan", default="renders/plan.json", help="project-relative plan path"
     )
+    parser.add_argument("--backend", choices=BACKENDS,
+                        help="compare matching results with what this backend would run")
+    parser.add_argument("--command", help="the command template, with --backend command")
     args = parser.parse_args()
+    effective = (lambda job: effective_settings(args.backend, job, args.command)) if args.backend else None
     try:
-        result = plan(args.project, args.plan)
+        result = plan(args.project, args.plan, effective)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Could not plan renders: {error}\n")
     print(json.dumps(result, indent=2, ensure_ascii=False))

@@ -5,6 +5,14 @@ description: Research a real place before a story is written about it. Collect f
 
 # Research a real setting
 
+## At a glance
+
+- **Needs:** a confirmed brief that names a real place.
+- **Stop when:**
+  - no source can be found for a fact the story needs: ask the owner.
+  - sources contradict each other: record both and ask.
+- **Leaves:** `references/setting-vNN.md` with sources, linked as `artifacts.setting`.
+
 A story set in a real place must look and read like that place. A generic setting
 is a failure the owner notices at once (a real lesson: a generic pine forest was
 written and drawn instead of the real trail). Research comes **after the brief is

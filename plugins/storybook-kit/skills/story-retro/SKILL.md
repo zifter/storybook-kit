@@ -5,6 +5,14 @@ description: Run a retrospective on a Storybook Kit book after it is finished or
 
 # Book retrospective
 
+## At a glance
+
+- **Needs:** a finished or abandoned book.
+- **Stop when:**
+  - the evidence for a claim is missing: say so instead of guessing.
+  - a proposal would edit another skill: propose it, never apply it.
+- **Leaves:** `retro/<date>.json` and `.md` in the book.
+
 A retrospective reads what the Kit stored for one book, finds the process problems
 behind every rewrite and regeneration, and proposes changes to the Kit's skills. It
 **proposes** changes; it never edits another skill, the book's files or its
@@ -36,8 +44,16 @@ is not a book problem); other books in the same library that look like this book
 another language (`siblings`) or share its reader, real place or title and ID words
 (`related_books`, such as an abandoned first attempt); and `signals`, counts per
 stage such as `manuscript_revisions`, `style_changed`, `scene_regenerations`,
-`text_feedback_after_renders`, `renders_before_approval` (generator calls before
-`manuscript_approval`, or with none), `related_book` and `split_translation`. The
+`text_feedback_after_renders`, `renders_before_approval` (submitted calls, not
+planned jobs, before the first recorded approval in `approval_history`, compared by
+time; without a history, before the date of `manuscript_approval`, or with none; a
+receipt that names `approved_text_sha256` was made under an approval),
+`undated_receipts` (calls with no time, which cannot be placed), `related_book` and
+`split_translation` (only when the other book also shares the cast, the stored images
+or the scene shape: the same scene IDs with the same number of paragraphs). The
+versions include the brief, concepts, outline, setting research, manuscript,
+references (also an unversioned `references/index.md`), art book and board; boards
+list their `style_revisions`, and `approval_history` is copied as it is. The
 events include `version:brief`, `version:manuscript` and `version:spec` entries from
 the files' modification times, so text changes can be placed among the renders; a
 copy or a checkout resets those times, so treat them as leads. Add `--no-audit` to

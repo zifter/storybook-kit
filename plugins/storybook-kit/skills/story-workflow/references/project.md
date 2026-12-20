@@ -105,6 +105,15 @@ edit in Studio. Illustration stages start only with a current approval of the
 primary text; `audit_project.py` reports the `approval` section and fails on a
 stale or malformed approval, or on a missing one with `--require-approval`.
 
+`approval.py record` also appends every decision to the optional top-level
+`approval_history` list, which keeps earlier approvals that the fields above replace:
+`{"kind": "manuscript" | "cast", "language", "manuscript", "text_sha256", "board",
+"approved_by", "approved_on", "recorded_at"}` (`recorded_at` is the UTC time it was
+recorded). Render receipts record `approved_text_sha256`, the approval in force at
+the call, so the [retrospective](../../story-retro/SKILL.md) can tell a call made
+before the approval from one made after it on the same day. Books without the history
+stay valid.
+
 ## Translations
 
 One book can be read in several languages. The top-level `title`, `language`,
@@ -186,6 +195,12 @@ translation's `manuscript`. Read the current pointer before editing or assemblin
 current text differs from the version used by a scene, recheck its exact anchor
 before rendering. The exported edition stays at the published snapshot until a
 new assembly is requested.
+
+Studio reads one edition family: when `artifacts.edition` (an external-assets
+`edition.json`) exists, every language reads its HTML from that build, and a separate
+`artifacts.preview` is shown only as a *Draft preview*. A book with only `preview`
+reads it as before. Studio's thumbnails are previews cached outside the book; Studio
+never writes them into a book folder.
 
 ## Scene identity and reading order
 

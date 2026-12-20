@@ -5,11 +5,36 @@ description: Run or resume a spec-driven illustrated story project, including a 
 
 # Storybook Kit workflow
 
+## At a glance
+
+- **Needs:** a book folder (`library/<book-id>/`) or the owner's idea.
+- **Stop when:**
+  - `story_check.py status <book>` names a stage that is not done: go to that stage's skill first (the table below).
+  - the owner has not decided something only the owner decides (brief, concept, text, cast, style, release).
+- **Leaves:** the book at its next stage, and a release built with the [release procedure](references/release.md).
+
 Use the [project format](references/project.md). Start each new book in `library/<book-id>/` under the selected workspace, unless the user supplies a project directory. Create `project.json` immediately and report the path. Fill the [catalog fields](references/catalog.md) `genre`, `age` and `language` from the confirmed brief. Add `summary` once a manuscript exists and revise it whenever the current manuscript changes the story. Store the brief, research, plans, manuscript, checks, art book, references, scene specs, attempts, and exports inside that book folder. Keep the manifest’s artifact links current as files appear. On resumption, run `python3 <skill-dir>/../story-write/scripts/story_check.py status library/<book-id>`: it lists each stage (brief, research, plan, write, approve, translate, cast, illustrate) as done, open, missing or skipped and prints the next step; then read the files it names. Work in the reader's language and stop at the scope requested.
 
 `<skill-dir>` is the folder that holds this SKILL.md. The Kit's scripts need Python 3.11 or newer (`python3 --version`); on an older one they stop with a message naming a newer interpreter to use (on macOS, `/usr/bin/python3` is 3.9: use `/opt/homebrew/bin/python3` or `uv run --python 3.11 python`).
 
 A book in several languages is one book folder with [translations](references/project.md#translations), never one book per language.
+
+## Resume decisions
+
+`story_check.py status` prints the first stage that is not done; act on it:
+
+| Status says | Do |
+| --- | --- |
+| brief `missing` / `open` | [story-brief](../story-brief/SKILL.md): ask, then confirm a new version |
+| research `missing` | [story-research](../story-research/SKILL.md) for each real place |
+| plan `missing` | [story-plan](../story-plan/SKILL.md): concepts, the owner's choice, the outline |
+| write `unchecked` / `failing` | [story-write](../story-write/SKILL.md): `story_check.py report --write`, revise |
+| approve `missing` / `stale` | [story-approve](../story-approve/SKILL.md): show the full current text |
+| translate `open` | [story-translate](../story-translate/SKILL.md) for the listed languages |
+| cast `missing` / `stale` | [story-artbook](../story-artbook/SKILL.md#cast-turnarounds-and-line-up); `study_job.py <book> --next` lists the missing studies |
+| illustrate `not started` / `started` | [story-render](../story-render/SKILL.md), then [story-imagegen](../story-imagegen/SKILL.md) |
+| every stage done | [story-review](../story-review/SKILL.md) and the [release procedure](references/release.md) |
+| `legacy` | [Books made before the story pipeline](#books-made-before-the-story-pipeline) |
 
 ## Story stages
 
@@ -45,7 +70,7 @@ Adding or removing a person (Mum joins the hike), or deciding that the character
 8. [Find references](../story-references/SKILL.md) for the visual direction and the characters in the register.
 9. [Build an art book](../story-artbook/SKILL.md) to establish visual examples, subject states, and scene criteria. The cast comes first: a turnaround sheet per character and a height line-up made from them, approved by the owner (`approval.py record --cast`) **before any scene is rendered**.
 10. [Render](../story-render/SKILL.md) to compose prompts and jobs from the project files, and [generate images](../story-imagegen/SKILL.md) with the backend the current agent can use.
-11. [Review](../story-review/SKILL.md) to check candidates, track open issues, and assemble a book if requested. Run the audit with `--require-approval` before publishing.
+11. [Review](../story-review/SKILL.md) to check candidates, track open issues, and assemble a book if requested. Every deliverable follows the one [release procedure](references/release.md): `audit_project.py --release`, then `build_edition.py --release`.
 
 Read each stage's instructions before performing it. Before stage 7, check the gate with `python3 <skill-dir>/../story-approve/scripts/approval.py check library/<book-id>` (every language the brief asks for, unless deferred) from [story-approve](../story-approve/SKILL.md#3-the-gate); before the first scene render, also `approval.py check --cast`. Before rendering the full series, review the art book’s visual board and representative study. Record the chosen direction and study version. The style comes from the brief's Style reference: show the board and wait for the owner's choice unless the owner explicitly left it to you. Each scene still needs a usable text anchor and its specific visual references.
 

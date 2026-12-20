@@ -1,5 +1,9 @@
 #!/usr/bin/env python3
-"""Store one generated image by its SHA-256, reusing identical stored bytes."""
+"""Store one generated image by its SHA-256, reusing identical stored bytes.
+
+The format (PNG, JPEG or WebP) is read from the file's bytes, not its name, and the
+stored file gets the matching suffix: a JPEG written to `output.png` is stored as
+`assets/images/<sha256>.jpg`."""
 
 import sys
 
@@ -18,15 +22,13 @@ from pathlib import Path
 from tempfile import NamedTemporaryFile
 
 from plan_renders import digest
-from style_status import has_image_container, project_path
-
-SUFFIXES = {".jpg": ".jpg", ".jpeg": ".jpg", ".png": ".png", ".webp": ".webp"}
-
+from style_status import FORMAT_SUFFIXES, has_image_container, image_format, project_path
 
 def store(root, source):
-    content_type = SUFFIXES.get(source.suffix.lower())
-    if not content_type:
-        raise ValueError(f"Unsupported or incomplete image: {source}")
+    kind = image_format(source) if source.is_file() else None
+    if kind is None:
+        raise ValueError(f"Not a PNG, JPEG or WebP image: {source}")
+    content_type = FORMAT_SUFFIXES[kind]
     root = root.resolve()
     folder = project_path(root, "assets/images")
     if not root.is_dir():
@@ -40,7 +42,7 @@ def store(root, source):
             for chunk in iter(lambda: input_file.read(1024 * 1024), b""):
                 target.write(chunk)
         if not has_image_container(temporary):
-            raise ValueError(f"Incomplete image: {source}")
+            raise ValueError(f"Incomplete {kind} image (truncated or damaged): {source}")
         checksum = digest(temporary)
         name = f"assets/images/{checksum}{content_type}"
         result = project_path(root, name)
@@ -51,7 +53,7 @@ def store(root, source):
                 raise ValueError(
                     f"Image already exists with different bytes: {name}"
                 ) from None
-        return {"path": name, "sha256": checksum}
+        return {"path": name, "sha256": checksum, "format": kind}
     finally:
         temporary.unlink()
 

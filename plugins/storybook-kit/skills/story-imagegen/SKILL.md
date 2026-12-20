@@ -5,6 +5,15 @@ description: Generate story images (studies, character references, scene illustr
 
 # Generate images
 
+## At a glance
+
+- **Needs:** a render plan with `ready` jobs and an agreed budget.
+- **Stop when:**
+  - a job is `reconcile` (an unknown outcome): resolve it first.
+  - a job is `other_backend`: select the existing result or rerun it on purpose.
+  - the next batch would exceed the agreed limit.
+- **Leaves:** one receipt per call in `renders/<job>/attempts/` and stored images.
+
 This stage turns planned jobs into images. It does not decide what to draw: the
 [render stage](../story-render/SKILL.md) composes each prompt and job, and the
 [review stage](../story-review/SKILL.md) accepts or rejects the result.
@@ -37,8 +46,13 @@ If no backend is available, stop at the composed prompts, mark the scenes
 - Run `compose_prompt.py` for the scenes (see the render stage). It writes the
   prompt, `checks.json` and the job in `renders/plan.json`.
 - Run `generate.py <book> --backend <name> --limit <n> --dry-run`. It lists the
-  jobs it would run, the jobs over the limit and the jobs it skips (`reuse`,
-  `missing_input`, `reconcile`, `retry_needed`).
+  jobs it would run with their `effective` settings (the backend's resolved model,
+  size and quality), the jobs over the limit and the jobs it skips (`reuse`,
+  `missing_input`, `reconcile`, `retry_needed`, `other_backend`).
+- An `other_backend` job already has a result for the same inputs, made by another
+  backend or other effective settings. Show it to the owner and select it, or make a
+  new image with this backend on purpose (`--rerun-other-backend`); never let a
+  backend switch reuse or redo work silently.
 - Take `--limit` from the agreed budget in `story.md` minus what the receipts
   under `renders/` already spent, and never more than the batch you will review
   next; name that batch with `--only`. Never raise it without the user's agreement.
@@ -63,17 +77,28 @@ If no backend is available, stop at the composed prompts, mark the scenes
 ## 4. Record every call
 
 `generate.py` writes one receipt per call in `renders/<job>/attempts/vNN.json`,
-moving it through `planned`, `requested`, then `succeeded` or `failed`, and
-stores the image through `store_image.py` (`assets/images/<sha256>.png`).
+moving it through `planned`, `requested`, then `succeeded` or `failed`, with the
+`effective` settings, and stores the image through `store_image.py`
+(`assets/images/<sha256>.<png|jpg|webp>`: the suffix of the image's real format, so a
+backend may return PNG, JPEG or WebP). An output that is not a complete image
+resolves its receipt as `failed`, keeps the bytes as `vNN.output` beside it, and the
+rest of the batch still runs and is reported.
 
 When an image comes from a tool the script does not drive (the agent's own image
-tool, an MCP server, a file the user supplied):
+tool, an MCP server, a file the user supplied), open the receipt **before** the call
+and finish the same receipt after it:
 
 ```sh
-python3 <skill-dir>/scripts/record_attempt.py <book> s05 --show                  # prompt and inputs to attach, in order
-python3 <skill-dir>/scripts/record_attempt.py <book> s05 --image <file> --backend <tool-name>
-python3 <skill-dir>/scripts/record_attempt.py <book> s05 --failed "<reason>"      # refusals and errors count too
+python3 <skill-dir>/scripts/record_attempt.py <book> s05 --begin --backend <tool-name>  # receipt v03, prompt and inputs in order
+python3 <skill-dir>/scripts/record_attempt.py <book> s05 --receipt v03 --image <file>
+python3 <skill-dir>/scripts/record_attempt.py <book> s05 --receipt v03 --image <file> --not-sent wolf/default
+python3 <skill-dir>/scripts/record_attempt.py <book> s05 --receipt v03 --failed "<reason>"   # refusals and errors count too
 ```
 
-Never retry a call whose outcome is unknown before checking whether it produced
-an image. A refused or failed call is recorded, not hidden.
+`--begin` refuses while the job has an unresolved call, and records the inputs as they
+were when the call started; `--not-sent` names every planned reference the tool could
+not attach, so the result is kept but never reused as a complete render. A session
+that crashed between begin and finish resolves the receipt with `--receipt v03
+--image` (it arrived) or `--reconciled "<what you checked>"` (it did not). Never retry
+a call whose outcome is unknown before checking whether it produced an image. A
+refused or failed call is recorded, not hidden.

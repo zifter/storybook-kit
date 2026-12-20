@@ -4,6 +4,7 @@
 # dependencies = [
 #     "fastapi==0.165.0",
 #     "markdown-it-py==4.3.0",
+#     "pillow==13.0.0",
 #     "uvicorn==0.55.0",
 # ]
 #

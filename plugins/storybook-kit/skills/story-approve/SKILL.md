@@ -5,6 +5,14 @@ description: The manuscript approval gate. Show the owner the full story text wi
 
 # Manuscript approval gate
 
+## At a glance
+
+- **Needs:** the current manuscript and its passing self-check.
+- **Stop when:**
+  - the owner has not seen the full current text.
+  - the words changed since they were shown (`--expect` refuses).
+- **Leaves:** `manuscript_approval` (and `approval_history`) in `project.json`.
+
 The owner approves the words before anyone spends time or money on pictures. Images
 made before the text was approved are redone when the text changes (a real lesson:
 the text was not shown before the images were made). The approval is recorded in

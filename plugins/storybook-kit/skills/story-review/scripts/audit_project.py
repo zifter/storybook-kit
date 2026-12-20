@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Audit a book's character links, interaction evidence, catalog fields, translations, manuscript approval, character emotions in the scene specs, and exact image copies."""
+"""Audit a book's character links, interaction evidence, catalog fields, translations, manuscript approval, character emotions in the scene specs, and exact image copies.
+
+--release is the one release check that every stage uses before a deliverable is
+built: current approvals in every language, the catalog, scenes aligned in every
+language, a verified illustration for every scene, current built editions and a book
+folder that Studio and the website can read."""
 
 import sys
 
@@ -19,10 +24,12 @@ import re
 from collections import defaultdict
 from pathlib import Path
 
+from edition_assets import image_problem, scene_assets
 from project_files import LANGUAGE, project_path, read_project, scene_ids
 
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "story-render/scripts"))
+import board_schema
 import world_state
 
 sys.path.insert(0, str(SKILLS / "story-approve/scripts"))
@@ -31,6 +38,7 @@ import approval
 GENRES = SKILLS / "story-workflow/references/genres.json"
 CATALOG_FIELDS = ("genre", "age", "language", "summary")
 AGE = re.compile(r"(0|[1-9][0-9]?)(?:\+|-(0|[1-9][0-9]?))")
+MARKUP = re.compile(r"<[A-Za-z!/][^>]*>|\*\*|__|\[[^\]]+\]\([^)]+\)|^#{1,6}\s|`")
 SENTENCE_END = re.compile(r"[.!?\u2026]+[\"'\u00bb\u201d)\]]*(?=\s|$)")
 COVER_TYPES = {".jpeg", ".jpg", ".png", ".webp"}
 
@@ -110,6 +118,8 @@ def catalog_problem(field, value):
         sentences = len(ends) + (bool(text) and (not ends or ends[-1] < len(text)))
         if not text or "\n" in value or "\r" in value:
             return "summary must be one nonempty paragraph"
+        if MARKUP.search(text):
+            return "summary must be plain text, without HTML or Markdown"
         if len(text) > 400:
             return f"summary has {len(text)} characters; the limit is 400"
         if sentences > 3:
@@ -128,7 +138,7 @@ def cover_problem(root, cover):
         return f"artifacts.cover {cover!r} must be a .jpg, .png or .webp image"
     if not path.is_file():
         return f"artifacts.cover {cover!r} does not exist"
-    return None
+    return image_problem(path.read_bytes(), f"artifacts.cover {cover!r}")
 
 
 def audit_catalog(root, project, required=False):
@@ -173,6 +183,9 @@ def audit_graph(root, paths, planned_scenes=None):
         if "artbook_board" in paths
         else {"items": []}
     )
+    schema = [f"board: {p}" for p in board_schema.board_problems(board)] if "artbook_board" in paths else []
+    schema += [f"register: {p}" for p in board_schema.register_problems(
+        register, board if "artbook_board" in paths else None)]
     items = {item["id"]: item for item in board["items"] if item["kind"] == "character"}
     source = project_path(root, register["source_manuscript"]).read_text(
         encoding="utf-8"
@@ -324,6 +337,7 @@ def audit_graph(root, paths, planned_scenes=None):
         if not data.get("visible") and not data.get("mentioned") and not str(data.get("reason", "")).strip()
     )
     return {
+        "schema_problems": schema,
         "broken_character_links": broken_links,
         "scenes_without_cast": scenes_without_cast,
         "status": "broken_links"
@@ -397,12 +411,35 @@ def audit_translation(root, project, entry, primary_scenes, required):
         report["world"] = world.get("status")
         problems.extend(world.get("problems", []))
     if "edition" in entry:
-        try:
-            if not project_path(root, entry["edition"]).is_file():
-                problems.append(f"edition {entry['edition']!r} does not exist")
-        except (TypeError, ValueError) as error:
-            problems.append(f"edition: {error}")
+        problems.extend(edition_link_problems(root, entry["edition"]))
     return report, problems
+
+
+def edition_link_problems(root, pointer):
+    """An edition JSON exists and the HTML and images it names exist beside it."""
+    try:
+        path = project_path(root, pointer)
+    except (TypeError, ValueError) as error:
+        return [f"edition: {error}"]
+    if not path.is_file():
+        return [f"edition {pointer!r} does not exist"]
+    if path.suffix.lower() != ".json":
+        return []
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as error:
+        return [f"edition {pointer!r}: {error}"]
+    if not isinstance(data, dict):
+        return [f"edition {pointer!r} is not a JSON object"]
+    problems = []
+    folder = path.parent
+    named = [data.get("html")] + [scene.get("image") for scene in data.get("scenes") or []
+                                   if isinstance(scene, dict) and scene.get("image")]
+    for name in named:
+        if not isinstance(name, str) or not (folder / name).resolve().is_relative_to(root) \
+                or not (folder / name).is_file():
+            problems.append(f"edition {pointer!r} names a missing file {name!r}")
+    return problems
 
 
 def audit_translations(root, project, required=False):
@@ -416,6 +453,15 @@ def audit_translations(root, project, required=False):
             "problems": ["translations must be a nonempty list of objects"],
         }
     primary = project.get("language")
+    problems = []
+    if not isinstance(primary, str) or not LANGUAGE.fullmatch(primary):
+        problems.append("a translated book needs the primary language in project.json 'language' "
+                        "(the first language of the confirmed brief)")
+    else:
+        brief = approval.brief_of(root, project)
+        if brief and brief["status"] == "confirmed" and brief["languages"] and brief["languages"][0] != primary:
+            problems.append(f"project.json language {primary!r} is not the brief's first language "
+                            f"{brief['languages'][0]!r}")
     if project.get("scene_order"):
         primary_scenes = list(project["scene_order"])
     else:
@@ -426,7 +472,6 @@ def audit_translations(root, project, required=False):
         )
     seen = set()
     languages = []
-    problems = []
     for index, entry in enumerate(entries, 1):
         if not isinstance(entry, dict):
             problems.append(f"translation {index}: must be an object")
@@ -574,6 +619,7 @@ def report_problems(report, require_references=False):
         for problem in report[section].get("problems", [])
     ]
     if require_references:
+        problems.extend(("references", problem) for problem in graph.get("schema_problems", []))
         if graph["status"] != "checked":
             problems.append(
                 ("references", f"character graph status is {graph['status']}, not checked")
@@ -597,6 +643,68 @@ def report_problems(report, require_references=False):
         if report.get("world", {}).get("status") == "missing_register":
             problems.append(("references", "no world register (artifacts.world): places, props and time of day "
                                            "are not checked"))
+    return problems
+
+
+def audit_compatibility(root, project):
+    """Things Studio and the website need beyond the schema: the book folder is named by
+    the project ID, and the contact sheet linked for Studio is the HTML gallery."""
+    problems = []
+    if project.get("id") != root.name:
+        problems.append(f"project id {project.get('id')!r} differs from the folder name {root.name!r}: "
+                        "Studio and the website find the book by its folder")
+    sheet = project["artifacts"].get("contact_sheet")
+    if isinstance(sheet, str) and not sheet.lower().endswith(".html"):
+        problems.append(f"artifacts.contact_sheet {sheet!r} must be the HTML gallery (review_html.py); "
+                        "keep JPEG batch sheets (contact_sheet.py) out of the manifest")
+    return {"status": "invalid" if problems else "checked", "problems": [], "warnings": problems}
+
+
+def audit_release(root, project):
+    """The release section: verified illustrations in reading order and current editions."""
+    primary = project_path(root, project["artifacts"]["manuscript"]).read_text(encoding="utf-8-sig")
+    scenes = list(project.get("scene_order") or scene_ids(primary))
+    assets = scene_assets(root, project, scenes)
+    problems = list(assets["problems"])
+    texts = [(project.get("language"), project.get("artifacts", {}).get("edition"), project["artifacts"]["manuscript"])]
+    texts += [(t.get("language"), t.get("edition"), t.get("manuscript"))
+              for t in project.get("translations") or [] if isinstance(t, dict)]
+    for language, edition, manuscript in texts:
+        if not isinstance(edition, str) or not edition.endswith(".json") or not isinstance(manuscript, str):
+            continue
+        problems.extend(edition_link_problems(root, edition))
+        try:
+            data = json.loads(project_path(root, edition).read_text(encoding="utf-8"))
+            current = approval.words_digest(project_path(root, manuscript))
+        except (OSError, ValueError, TypeError):
+            continue
+        source = data.get("source") if isinstance(data, dict) else None
+        label = language or "primary"
+        if not isinstance(source, dict):
+            problems.append(f"{label}: edition {edition} records no source; rebuild it from the approved text")
+        elif source.get("text_sha256") != current:
+            problems.append(f"{label}: edition {edition} was built from other words than {manuscript}; rebuild it")
+    return {
+        "verified_scenes": assets["verified"],
+        "legacy_provenance": assets["legacy"],
+        "problems": problems,
+    }
+
+
+def release_check(root):
+    """Every reason the book is not ready to release, as (section, message) pairs."""
+    project = read_project(root)
+    report = {
+        "graph": {"problems": []},
+        "world": {"problems": []},
+        "catalog": audit_catalog(root, project, True),
+        "translations": audit_translations(root, project, True),
+        "approval": approval.audit(root, project, True),
+        "emotions": {"problems": []},
+    }
+    problems = report_problems(report)
+    problems += [("release", p) for p in audit_release(root, project)["problems"]]
+    problems += [("compatibility", p) for p in audit_compatibility(root, project)["warnings"]]
     return problems
 
 
@@ -636,6 +744,12 @@ def main():
         help="fail unless every visible character in every scene spec has an emotion and body "
         "language and the book does not repeat one expression in most scenes",
     )
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="the release check: --require-approval and --require-catalog, plus a verified "
+        "illustration for every scene, current editions and a folder named by the project ID",
+    )
     output = parser.add_mutually_exclusive_group()
     output.add_argument(
         "--json",
@@ -653,6 +767,8 @@ def main():
     )
     parser.set_defaults(quiet=False)
     args = parser.parse_args()
+    if args.release:
+        args.require_approval = args.require_catalog = True
     root = args.project.resolve()
     try:
         project = read_project(root)
@@ -666,10 +782,16 @@ def main():
             "approval": approval.audit(root, project, args.require_approval),
             "emotions": audit_emotions(root, project, args.require_emotions),
             "images": audit_images(root),
+            "compatibility": audit_compatibility(root, project),
         }
+        if args.release:
+            report["release"] = audit_release(root, project)
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Could not audit the project: {error}\n")
     problems = report_problems(report, args.require_references)
+    if args.release:
+        problems += [("release", p) for p in report["release"]["problems"]]
+        problems += [("compatibility", p) for p in report["compatibility"]["warnings"]]
     if args.quiet:
         print("\n".join(summary_lines(problems)))
     else:

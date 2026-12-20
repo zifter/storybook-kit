@@ -322,7 +322,10 @@
           stale: " The current text is not covered by an owner approval.",
           missing: " The text is not approved yet.",
         }[result.approval] || "";
-        note.textContent = `Saving writes ${result.next_version} and makes it the current text; ${result.path} stays as it is.${consequence}`;
+        const renew = (result.renew || []).length
+          ? ` After saving, renew: ${result.renew.join("; ")}.`
+          : "";
+        note.textContent = `Saving writes ${result.next_version} and makes it the current text; ${result.path} stays as it is.${consequence}${renew}`;
         note.hidden = false;
         input.rows = Math.max(3, Math.min(7, Math.ceil(initial.length / 80)));
         label.hidden = submit.hidden = false;
@@ -371,12 +374,13 @@
     const trigger = make("button", "✎", "workspace-inline-button workspace-title-edit");
     trigger.type = "button";
     trigger.title = "Edit title";
-    trigger.setAttribute("aria-label", "Edit the book title");
+    trigger.setAttribute("aria-label", "Edit the catalog title");
     heading.before(header);
     header.append(heading, trigger);
 
     const form = make("form", undefined, "workspace-panel workspace-title-form");
-    const label = make("label", "Book title");
+    const label = make("label", "Catalog title (project.json)");
+    const hint = make("p", "The built edition takes its title from the manuscript's first # heading; edit that in the manuscript.", "workspace-save-note");
     const input = make("input");
     input.required = true;
     input.maxLength = 200;
@@ -388,7 +392,7 @@
     actions.append(submit, cancel);
     const status = make("p", "", "workspace-status");
     status.setAttribute("role", "status");
-    form.append(label, actions, status);
+    form.append(label, hint, actions, status);
     header.after(form);
     form.hidden = true;
 

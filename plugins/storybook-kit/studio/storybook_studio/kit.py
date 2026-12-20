@@ -12,7 +12,12 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 SKILLS = Path(__file__).resolve().parents[2] / "skills"
-SCRIPT_DIRS = ("story-write/scripts", "story-review/scripts", "story-approve/scripts")
+SCRIPT_DIRS = (
+    "story-write/scripts",
+    "story-review/scripts",
+    "story-approve/scripts",
+    "story-render/scripts",
+)
 AUDIT = SKILLS / "story-review/scripts/audit_project.py"
 AUDIT_TIMEOUT = 60
 
@@ -35,6 +40,19 @@ def approval():
 
 def story_check():
     return _import("story_check")
+
+
+def board_schema():
+    """The art-book board and character register schema shared with the audit."""
+    return _import("board_schema")
+
+
+def board_problems(board) -> list[str]:
+    return board_schema().board_problems(board)
+
+
+def register_problems(register, board=None) -> list[str]:
+    return board_schema().register_problems(register, board)
 
 
 def parse_manuscript(text: str) -> dict:

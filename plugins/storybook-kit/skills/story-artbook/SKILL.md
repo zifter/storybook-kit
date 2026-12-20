@@ -5,6 +5,14 @@ description: Build an art book with visual studies, character turnaround sheets 
 
 # Build an art book
 
+## At a glance
+
+- **Needs:** an approved manuscript, the brief's Style reference, Cast and Likeness.
+- **Stop when:**
+  - the owner has not chosen a style (unless they left it to you).
+  - the cast approval (`approval.py check --cast`) is not `approved` before the first scene.
+- **Leaves:** a versioned board with style, character, line-up, place and prop cards, and the cast approval.
+
 Start only after the [manuscript approval gate](../story-approve/SKILL.md#3-the-gate) passes. The style comes from the owner: use the brief's Style reference. If it is open or says "propose options", show two or three treatments on the board and wait for the owner's choice; never pick a style alone unless the owner explicitly left it to you (a real lesson: a style chosen without asking was replaced by the owner's reference image, and every render in it was redone).
 
 Use the current manuscript, scenes, and [reference register](../story-workflow/references/project.md). If the visual direction is open, compare two or three treatments of the same scene with its action, character, and viewpoint held constant. If the style is specified, start with the needed studies. Use an available image tool to create the requested samples or flag which images still need rendering.
@@ -73,6 +81,6 @@ Judge the study at reading size and thumbnail size. Record the medium, palette, 
 
 For each scene, identify the visible subjects and their states, the exact reference versions, the action and details a reader must see, any reveal to hold back, the format, and any area needed for text. Express requirements as observable criteria. For example, a scene viewed in profile can require a brass-buttoned cap and a rust-red scarf.
 
-Store the style's exact generator text in a file and point the style card's `prompt` field at it; the prompt composer uses that text and the card's study image for every render. Write characters' and world subjects' `prompt` fields in the generator's language next to their reader-language descriptions.
+Store the style's exact generator text in a file and point the style card's `prompt` field at it; the prompt composer uses that text and the card's study image for every render. Plan the art book's own images (style options, turnaround and expression sheets, the line-up, place and prop cards, the cover) with [study_job.py](../story-render/scripts/study_job.py): style options need no chosen style, and `study_job.py <book> --next` lists the first missing study and what it needs, which is where a text-only run stops. Write characters' and world subjects' `prompt` fields in the generator's language next to their reader-language descriptions.
 
 Save the current art book, its selected studies, and the [interactive board manifest](../story-workflow/references/artbook-board.md) with actual style options, character studies, and representative scenes. On revision, read the review for the current board version and use its comments and selected style. Give each style treatment a [stable ID and immutable revision](../story-workflow/references/style-dependencies.md). Maintain the inventory pointers for generated visual studies that follow the selected style. Flag scenes that depend on a missing or unresolved visual reference.

@@ -26,8 +26,32 @@ parser.add_render_rule("table_open", open_table)
 parser.add_render_rule("table_close", close_table)
 
 
-def is_editable_paragraph(token: Token) -> bool:
-    return token.type == "paragraph_open" and token.level == 0 and not token.hidden
+def editable_paragraphs(tokens: list[Token]) -> list[Token]:
+    """Top-level paragraphs and the paragraphs of list items (a brief's `- **Field:** value`
+    lines), but not quotes or tables. A tight list hides its paragraphs; they are shown
+    so each item can carry its edit control."""
+    found = []
+    quotes = 0
+    for index, token in enumerate(tokens):
+        if token.type == "blockquote_open":
+            quotes += 1
+        elif token.type == "blockquote_close":
+            quotes -= 1
+        elif token.type == "paragraph_open" and not quotes and token.map:
+            in_list = token.level > 0 and index and tokens[index - 1].type == "list_item_open"
+            if token.level == 0 or in_list:
+                found.append(token)
+    return found
+
+
+def show_list_paragraphs(tokens: list[Token]) -> None:
+    for index, token in enumerate(tokens):
+        if token.type == "paragraph_open" and token.hidden and index and tokens[index - 1].type == "list_item_open":
+            token.hidden = False
+            for close in tokens[index + 1:]:
+                if close.type == "paragraph_close" and close.level == token.level:
+                    close.hidden = False
+                    break
 
 
 def text_lines(source: str) -> list[str]:
@@ -50,11 +74,7 @@ def plain_paragraphs(lines: list[str]) -> dict[int, int]:
 def paragraph_spans(source: str, markdown: bool) -> dict[int, int]:
     if not markdown:
         return plain_paragraphs(text_lines(source))
-    return {
-        token.map[0]: token.map[1]
-        for token in parser.parse(source)
-        if is_editable_paragraph(token) and token.map
-    }
+    return {token.map[0]: token.map[1] for token in editable_paragraphs(parser.parse(source))}
 
 
 def render_plain_text(source: str) -> str:
@@ -77,8 +97,10 @@ def render_markdown(
     tokens = parser.parse(source, env)
     title = None
     ids: Counter[str] = Counter()
+    editable = {id(token) for token in editable_paragraphs(tokens)}
+    show_list_paragraphs(tokens)
     for index, token in enumerate(tokens):
-        if is_editable_paragraph(token) and token.map:
+        if id(token) in editable:
             token.attrSet("data-edit-line", str(token.map[0]))
         if token.type == "heading_open":
             heading = tokens[index + 1].content

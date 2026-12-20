@@ -42,8 +42,8 @@ preview. The inventory points to the selected result and its attempt.
       "id": "s13",
       "kind": "scene",
       "selected": {
-        "image": "illustrations/S13.jpg",
-        "attempt": "scenes/S13/attempts/v02/style.json"
+        "image": "assets/images/3f9c…e1.jpg",
+        "attempt": "renders/s13/attempts/v02.json"
       }
     },
     {"id": "main-cast", "kind": "character"}
@@ -54,8 +54,12 @@ preview. The inventory points to the selected result and its attempt.
 Use a stable asset ID. For generated art-book cards, use the same ID or set
 `render_id` to the inventory ID when a card reuses an existing image. A cover crop
 or an additional view of an existing asset can share its render ID. Leave
-`selected` absent before the first image is selected. Legacy results may have
-`style_used` inline in `selected` when their original attempt is unavailable.
+`selected` absent before the first image is selected. `attempt` names the receipt
+that produced the image; the build and `audit_project.py --release` check that the
+receipt succeeded and that its result has the image's SHA-256. Legacy results may have
+`style_used` inline in `selected`, or an `attempt` pointing at a `style.json`, when
+their original receipt is unavailable: the release check lists them as
+`legacy_provenance`.
 Source references and alternative style probes do not follow the current style.
 
 ## Plan and record attempts
@@ -96,11 +100,14 @@ still match. Use the reported action:
 | `reconcile` | Check the outstanding provider request before submitting again. |
 | `retry_needed` | Inspect the recorded failure or unavailable result and check the remaining budget. |
 | `missing_input` | Supply the missing input before rendering. |
+| `other_backend` | A matching result was made by another backend or effective settings (only with `--backend`): select it, or rerun it on purpose. |
 
 Write one JSON receipt per attempt under `renders/<asset-id>/attempts/`;
 [generate.py and record_attempt.py](../../story-imagegen/SKILL.md) do this for you.
 Record `schema_version: 1`, the reported `fingerprint`, the resolved hashed
-`inputs`, `prompt_sha256`, `settings`, `generator`, and `style_used`. Set
+`inputs`, `prompt_sha256`, `settings`, `generator`, `style_used`, the backend's
+`effective` settings, `checks_sha256` and `approved_text_sha256` (the approval in force
+at the call). Set
 `status` to `planned` before preparing a candidate and `requested` before
 sending it. Record the provider request ID when available, and resolve the
 same receipt to `succeeded`, `failed` or `unknown`. On success, store the

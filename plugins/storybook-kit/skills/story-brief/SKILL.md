@@ -5,6 +5,14 @@ description: Take the brief for a new story before anything is written. Ask the 
 
 # Story brief
 
+## At a glance
+
+- **Needs:** the owner's request and answers.
+- **Stop when:**
+  - a field is unanswered or an open question is left.
+  - the owner has not confirmed the brief.
+- **Leaves:** `brief/vNN.md` with `Status: confirmed <date>`, linked as `artifacts.brief`.
+
 The brief is the contract for the story. Nothing is drafted, outlined or illustrated
 until the owner has confirmed it. **Ask every unknown point; never fill one in
 silently.** A guess that turns out wrong costs a rewrite (real lessons: a lullaby was
@@ -26,8 +34,16 @@ with concrete options and your suggestion, for example:
 
 - Who is it for: name and age? Who reads it, and when (bedtime read-aloud, on a
   trip, a gift)?
-- How long should reading aloud take? (Suggest a range: 3-5 minutes for ages 3-5,
-  5-8 minutes for 6-8.)
+- How long should reading aloud take, and is that a range, a ceiling or about that
+  long? (Suggest a range: 3-5 minutes for ages 3-5, 5-8 minutes for 6-8. "Up to 3
+  minutes" is a ceiling: shorter is fine, longer is not.) If two children listen, the
+  youngest sets the sentence length: record both ages in Reader.
+- What kind of book is it: a story with a hero who wants something (the default), a
+  lullaby or poem, nonfiction, or a true family memory (Profile)? Which story rule may
+  move for it?
+- Is the text new, the owner's own (kept word for word: Text `supplied`), or the
+  owner's text adapted by you (`adapted`)? A supplied text skips the questions about
+  plot, genre, setting, tone and length.
 - Genre and setting: realistic, fantasy, a fairy tale? A real place, or invented?
 - Plot type: adventure or journey, quest, everyday story, lullaby, mystery?
   Bedtime reading does not make a story a lullaby: ask.

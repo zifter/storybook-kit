@@ -39,11 +39,12 @@ edits endpoint. See [API and custom tools](api.md).
 ## 3. An image MCP server
 
 If the session has an image-generation MCP tool (for example a Higgsfield or a
-Canva connector) and the user agreed to use it, call it with the prompt from
-`record_attempt.py --show`, attach the listed references if the tool accepts
-them, and record the file with `record_attempt.py --image`. If the tool cannot
-take reference images, say so: characters will drift, and the result needs a
-closer review.
+Canva connector) and the user agreed to use it, open the receipt with
+`record_attempt.py --begin --backend <tool>`, call the tool with the prompt it prints,
+attach the listed references if the tool accepts them, and finish the same receipt with
+`record_attempt.py --receipt vNN --image <file>`. If the tool cannot take reference
+images, say so and record them with `--not-sent <input-id> ...`: characters will
+drift, the result needs a closer review, and it is not reused as a complete render.
 
 ## Looking at results
 

@@ -62,8 +62,12 @@ Create `world/index.json` with the character register and link it from
 - `initial` is the state before the first scene. A state with `"exists": false`
   means the subject must not appear anywhere in the frame (not built yet,
   carried away, eaten).
-- `reference_item` points to an art-book card, as for characters. Key places
-  and props that recur in several scenes deserve a reference image.
+- `reference_item` points to an art-book card, as for characters: a `place` card for
+  a place, a `prop` card for a prop (a `scene` card also works for a wide view). Key
+  places and props that recur in several scenes deserve a reference image; plan it
+  with `study_job.py <book> <id> --kind place|prop`. A subject listed in a scene's
+  `visible` must exist there: a state with `"exists": false` in `visible` stops the
+  prompt composer.
 - Anchors work exactly like character anchors: paragraph, code-point offset and
   exact quote in `source_manuscript`, plus the state they establish.
 

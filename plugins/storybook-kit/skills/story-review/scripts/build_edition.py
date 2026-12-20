@@ -30,6 +30,7 @@ from html import escape
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
+from edition_assets import EXTENSIONS, image_kind, image_problem, image_size, provenance, selections
 from project_files import LANGUAGE, project_path, read_project, translation, translations
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "story-write/scripts"))
@@ -38,8 +39,7 @@ from story_text import COMMENT, manuscript_problems, words_digest  # noqa: E402
 SCENE = re.compile(r"^## (S[0-9]+) \| (.+?) \| (.+)$", re.MULTILINE)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^()\s]+)\)")
 IMAGE_TYPES = {".jpeg": "jpeg", ".jpg": "jpeg", ".png": "png", ".webp": "webp"}
-EXTENSIONS = {"jpeg": ".jpg", "png": ".png", "webp": ".webp"}
-JPEG_FRAMES = set(range(0xC0, 0xD0)) - {0xC4, 0xC8, 0xCC}
+__all__ = ["image_size"]
 
 
 def reader_text(text, manuscript, root):
@@ -58,95 +58,43 @@ def reader_text(text, manuscript, root):
 
 
 def scene_images(root, paths):
-    if "render_inventory" not in paths:
+    """{scene ID: selected image path}, or None without a render inventory."""
+    chosen = selections(root, paths)
+    if chosen is None:
         return None
-    inventory = json.loads(
-        project_path(root, paths["render_inventory"]).read_text(encoding="utf-8")
-    )
-    if inventory["schema_version"] != 1:
-        raise ValueError("Unsupported render inventory schema")
-    selected = {}
-    for asset in inventory["assets"]:
-        if asset["kind"] != "scene":
-            continue
-        key = asset["id"].upper()
-        if key in selected:
-            raise ValueError(f"Duplicate scene render: {key}")
-        selected[key] = (asset.get("selected") or {}).get("image")
-    return selected
-
-
-def jpeg_size(data):
-    index = 2
-    while index + 4 <= len(data):
-        if data[index] != 0xFF:
-            break
-        marker = data[index + 1]
-        if marker == 0xFF:
-            index += 1
-            continue
-        if marker == 0x01 or 0xD0 <= marker <= 0xD8:
-            index += 2
-            continue
-        length = int.from_bytes(data[index + 2 : index + 4], "big")
-        if marker in JPEG_FRAMES and length >= 7 and index + 9 <= len(data):
-            height = int.from_bytes(data[index + 5 : index + 7], "big")
-            width = int.from_bytes(data[index + 7 : index + 9], "big")
-            return width, height
-        if marker == 0xDA or length < 2:
-            break
-        index += 2 + length
-    return None
-
-
-def webp_size(data):
-    chunk = data[12:16]
-    if chunk == b"VP8 " and data[23:26] == b"\x9d\x01\x2a" and len(data) >= 30:
-        width = int.from_bytes(data[26:28], "little") & 0x3FFF
-        height = int.from_bytes(data[28:30], "little") & 0x3FFF
-        return width, height
-    if chunk == b"VP8L" and data[20:21] == b"\x2f" and len(data) >= 25:
-        bits = int.from_bytes(data[21:25], "little")
-        return (bits & 0x3FFF) + 1, ((bits >> 14) & 0x3FFF) + 1
-    if chunk == b"VP8X" and len(data) >= 30:
-        width = int.from_bytes(data[24:27], "little") + 1
-        height = int.from_bytes(data[27:30], "little") + 1
-        return width, height
-    return None
-
-
-def image_size(data, media):
-    """Return (width, height) in pixels read from the image header, or None."""
-    if media == "png":
-        if data.startswith(b"\x89PNG\r\n\x1a\n") and data[12:16] == b"IHDR":
-            size = (
-                int.from_bytes(data[16:20], "big"),
-                int.from_bytes(data[20:24], "big"),
-            )
-        else:
-            size = None
-    elif media == "jpeg":
-        size = jpeg_size(data) if data.startswith(b"\xff\xd8") else None
-    else:
-        size = webp_size(data) if data[:4] == b"RIFF" and data[8:12] == b"WEBP" else None
-    return size if size and all(size) else None
+    return {scene: selected.get("image") for scene, selected in chosen.items()}
 
 
 def illustration(root, scene, selected, preview):
-    """Return (media, bytes) for the scene's selected image, or None in a preview."""
-    image = selected.get(scene) if selected is not None else f"scenes/{scene}.jpg"
+    """Return (media, bytes) for the scene's selected image, or None in a preview.
+
+    The bytes must be a readable PNG, JPEG or WebP, and a selection that names a
+    receipt must match that receipt's succeeded result; a preview leaves out an
+    image that fails these checks instead of stopping."""
+    if selected is None:
+        entry = {"image": f"scenes/{scene}.jpg"}
+    else:
+        entry = selected.get(scene) or {}
+    image = entry.get("image")
     path = project_path(root, image) if image else None
     if path is None or not path.is_file():
         if preview:
             return None
         raise ValueError(f"{scene}: no selected illustration")
-    media = IMAGE_TYPES.get(path.suffix.lower())
-    if not media:
+    if path.suffix.lower() not in IMAGE_TYPES:
+        if preview:
+            return None
         raise ValueError(f"{scene}: unsupported image format {path.suffix}")
     content = path.read_bytes()
-    if not content:
-        raise ValueError(f"{scene}: empty image")
-    return media, content
+    problem = image_problem(content, f"{scene}: {image}")
+    if problem is None and selected is not None:
+        _, problem = provenance(root, scene, entry)
+    if problem:
+        if preview:
+            print(f"preview: left out {problem}", file=sys.stderr)
+            return None
+        raise ValueError(problem)
+    return image_kind(content), content
 
 
 def read_book(project_dir, preview=False, language=None):
@@ -169,7 +117,7 @@ def read_book(project_dir, preview=False, language=None):
         raise ValueError(f"{manuscript_path}: " + "; ".join(structure))
     # Editorial comments are never reader text: approval ignores them, so the edition does too.
     source = reader_text(COMMENT.sub("", raw), manuscript, root)
-    selected = scene_images(root, paths)
+    selected = selections(root, paths)
     intro, *parts = SCENE.split(source)
     if not parts:
         raise ValueError(
@@ -262,11 +210,13 @@ def render(book, figure):
             .read_text(encoding="utf-8")
             .format(**fields)
         )
+    lang = f' lang="{escape(book["language"])}"' if book.get("language") else ""
     return (
-        '<!doctype html><html><meta charset="utf-8"><meta name="viewport" content="width=device-width">'
-        f"<title>{fields['title']}</title><main><h1>{fields['title']}</h1>"
+        f'<!doctype html><html{lang}><head><meta charset="utf-8">'
+        '<meta name="viewport" content="width=device-width">'
+        f"<title>{fields['title']}</title></head><body><main><h1>{fields['title']}</h1>"
         f"<p>{fields['credit']}</p><nav><ol>{fields['navigation']}</ol></nav>"
-        f"<article>{fields['reading']}</article></main></html>"
+        f"<article>{fields['reading']}</article></main></body></html>"
     )
 
 
@@ -282,8 +232,21 @@ def embedded_figure(scene):
 
 
 def build(project_dir, preview=False, language=None):
-    """Return the self-contained HTML edition in one language."""
-    return render(read_book(project_dir, preview, language), embedded_figure)
+    """Return the self-contained HTML edition in one language.
+
+    A translation is built only when its scenes are the primary's, in the same
+    order, as in the external-assets edition; a preview may differ."""
+    book = read_book(project_dir, preview, language)
+    project = read_project(project_dir.resolve())
+    if not preview and language is not None and language != project.get("language"):
+        primary = [scene["id"] for scene in read_book(project_dir, True)["scenes"]]
+        found = [scene["id"] for scene in book["scenes"]]
+        if found != primary:
+            raise ValueError(
+                f"Translation {language}: scenes {' '.join(found)} differ from the primary "
+                f"scenes {' '.join(primary)}; fix the translation or build a --preview"
+            )
+    return render(book, embedded_figure)
 
 
 def external_edition(book, suffix="", listed=None):
@@ -406,8 +369,24 @@ def main():
         action="store_true",
         help="write edition.json, index.html and images/ instead of embedding images",
     )
+    parser.add_argument(
+        "--release",
+        action="store_true",
+        help="build only when the release check passes (audit_project.py --release): current "
+        "approvals, catalog, scenes aligned in every language and verified illustrations",
+    )
     args = parser.parse_args()
     try:
+        if args.release:
+            if args.preview:
+                raise ValueError("--release and --preview exclude each other")
+            import audit_project
+
+            problems = audit_project.release_check(args.project.resolve())
+            if problems:
+                raise ValueError(
+                    "the release check failed:\n  " + "\n  ".join(f"{s}: {m}" for s, m in problems)
+                )
         if args.external_assets:
             if args.language:
                 raise ValueError(

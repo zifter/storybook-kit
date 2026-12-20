@@ -5,6 +5,14 @@ description: Check illustrations against the manuscript, art book, and scene cri
 
 # Review illustrations
 
+## At a glance
+
+- **Needs:** rendered candidates, the render inventory and an approved text.
+- **Stop when:**
+  - `audit_project.py --release` reports a problem before a deliverable is built.
+  - a criterion cannot be checked from the image.
+- **Leaves:** selections in the render inventory and editions built with the [release procedure](../story-workflow/references/release.md).
+
 Scripts are named relative to `<skill-dir>`, the folder that holds this SKILL.md (for example the plugin cache of the host). Run them with that path from the workspace that holds the book, with Python 3.11 or newer: the book path stays relative to your working directory.
 
 Open the images and compare their recorded inputs with the current versions in the [project files](../story-workflow/references/project.md). Record whether each required criterion passes, fails, or cannot be checked, with a specific observation. Look at action, subject state and appearance, key objects, composition, and any reserved text area.
@@ -43,6 +51,12 @@ a traceback.
 The full JSON report is the default (`--json`); `--quiet` prints only a summary
 line (`audit passed: 0 problems` or `audit failed: N problems`) and one
 `<section>: <problem>` line per problem, with the same exit code.
+Under `--require-references` the board and the character register must also pass the
+shared schema (`board:` and `register:` problems): the same rules Studio and the
+prompt composer use. The `compatibility` section warns when the folder name differs
+from the project ID or `artifacts.contact_sheet` is not the HTML gallery.
+**Before any deliverable, follow the [release procedure](../story-workflow/references/release.md)**:
+`audit_project.py --release`, then `build_edition.py --release`.
 
 ## Check each batch against its checks
 
@@ -70,7 +84,10 @@ To assemble a manuscript with `## S01 | Title | Image description` headings, run
 path. It reads the current manuscript and selected scene images from the manifest
 and keeps prior exports available. For a website that loads and resizes images
 itself, such as Libra, add `--external-assets` and pass a new directory as
-`--output` (for example `editions/v03`). It writes `images/<SceneID>.<jpg|png|webp>`,
+`--output` (for example `editions/v03`). Every build checks each selected image's
+bytes (a readable PNG, JPEG or WebP) and, when the inventory names a receipt, that the
+image is that receipt's succeeded result; `--preview` leaves such an image out with a
+note instead of stopping. It writes `images/<SceneID>.<jpg|png|webp>`,
 an `index.html` reader with relative image links, and `edition.json`: `schema_version`,
 `id`, `title`, `credit`, `html`, and `scenes` in reading order, each with `id`,
 `heading`, `alt`, plain-text `paragraphs`, `image` (relative path or null) and pixel
@@ -85,12 +102,24 @@ list of `{language, edition}`), and `edition.<lang>.json` and `index.<lang>.html
 per translation with the same fields and image paths. Point each translation's
 `edition` at its file. The build fails if a translation's scene IDs differ from
 the primary ones. For the self-contained HTML of a translation, add
-`--language <tag>`. For other manuscript layouts, use the
+`--language <tag>`; it stops when the translation's scenes differ from the
+primary's (a `--preview` may differ). For other manuscript layouts, use the
 book's builder and read the same active manuscript pointer. By default, keep the text separately typeset so it can be edited. Open the assembled result and look at it, not only at the build output: take a screenshot or open it in a browser and check reading order, legibility, line breaks, margins, and page turns.
+
+## Contact sheets: batch JPEG and Studio gallery
+
+`contact_sheet.py` writes a JPEG of a batch for you to look at between batches; keep
+it out of `project.json`. For Studio, link the HTML gallery from
+[review_html.py](scripts/review_html.py) `--contact-sheet` as `artifacts.contact_sheet`
+(the audit's `compatibility` section warns about a JPEG there).
 
 ## Deliver a finished book in Storybook Studio
 
-When the requested deliverable is a finished book for Studio, run `audit_project.py <book-dir> --require-references` and check that `project.json` points to the current `preview`, `artbook_board`, and `characters` artifacts.
+When the requested deliverable is a finished book for Studio, follow the
+[release procedure](../story-workflow/references/release.md), run
+`audit_project.py <book-dir> --require-references`, and check that `project.json`
+points to the current `edition` (or `preview`), `artbook_board`, and `characters`
+artifacts.
 
 If Studio is available, find the book from its library and open all three sections:
 

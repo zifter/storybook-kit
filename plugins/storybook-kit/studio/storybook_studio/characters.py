@@ -16,8 +16,9 @@ from fastapi import APIRouter
 
 from . import kit
 from .artbook import IMAGE_TYPES, Board, Item, load_board
-from .character_register import Character, Register, state_card_path
+from .character_register import Character, read_register, state_card_path
 from .library import book_page, library_root, project_file, read_manifest, read_project
+from .previews import preview_img
 
 router = APIRouter()
 EXPRESSIONS = "-expressions"
@@ -116,7 +117,8 @@ def sheet_figure(slug: str, folder: Path, board: Board, item: Item, role: str, a
         )
     picture = (
         f'<a class="cast-image" href="{image}" target="_blank" rel="noopener">'
-        f'<img src="{image}" alt="{escape(item.title)}" loading="lazy"></a>'
+        + preview_img(slug, item.image, item.title, 1280, "(max-width: 760px) 100vw, 640px")
+        + "</a>"
         if image_exists(folder, item.image)
         else '<div class="variant-empty">Image missing</div>'
     )
@@ -156,13 +158,12 @@ def render_character(
             )
     states = []
     for state in character.states:
-        label = escape(state.description or character.name)
+        label = escape(state.description or f"{character.name} · {state.id}")
         card = state_card_path(folder, character, state)
         item = items.get(state.reference_item)
         image = ""
         if board and item and image_exists(folder, item.image):
-            url = f"{location}/artbook/images/{item.id}?v={board.version}"
-            image = f'<img src="{url}" alt="" loading="lazy">'
+            image = preview_img(slug, item.image, "", 320, "120px")
         target = (
             f"{location}/materials/{card}"
             if card
@@ -178,7 +179,7 @@ def render_character(
         if card and item:
             extra = (
                 f'<a class="cast-state-board" href="{location}/artbook#{item.id}" '
-                f'aria-label="{escape("Art book card: " + (state.description or character.name))}">'
+                f'aria-label="{escape("Art book card: " + (state.description or f"{character.name} · {state.id}"))}">'
                 "Art book card</a>"
             )
         elif not item:
@@ -223,7 +224,7 @@ def characters(slug: str):
     if "characters" not in files and "artbook_board" not in files:
         raise LookupError("This book has no cast yet")
     register = (
-        Register.model_validate_json(files["characters"].read_text(encoding="utf-8"))
+        read_register(files["characters"])
         if "characters" in files
         else None
     )
@@ -248,12 +249,12 @@ def characters(slug: str):
             for item in cards["lineup"]
         )
         sections.append(
-            '<section id="cast-lineup" class="cast-lineup"><h2>Height line-up</h2>'
+            '<section id="height-lineup" class="cast-lineup"><h2>Height line-up</h2>'
             f"{figures}</section>"
         )
     elif board is not None:
         sections.append(
-            '<section id="cast-lineup"><h2>Height line-up</h2><p>No line-up card yet: the art '
+            '<section id="height-lineup"><h2>Height line-up</h2><p>No line-up card yet: the art '
             "book adds a scene card with the id <code>lineup</code>.</p></section>"
         )
     entries = (

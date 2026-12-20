@@ -71,30 +71,42 @@ def selected_style(root, board):
     return style_version({"id": selected, "revision": styles[0].get("revision")})
 
 
-def has_image_container(path):
-    if path.stat().st_size < 12:
-        return False
+FORMAT_SUFFIXES = {"png": ".png", "jpeg": ".jpg", "webp": ".webp"}
+
+
+def image_format(path):
+    """'png', 'jpeg' or 'webp' from the file's first bytes (not its name), or None."""
     with path.open("rb") as stream:
         header = stream.read(12)
-        suffix = path.suffix.lower()
-        if suffix in (".jpg", ".jpeg"):
-            stream.seek(-2, 2)
-            return header.startswith(b"\xff\xd8") and stream.read(2) == b"\xff\xd9"
-        if suffix == ".png":
+    if header.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if header.startswith(b"\xff\xd8"):
+        return "jpeg"
+    if header[:4] == b"RIFF" and header[8:12] == b"WEBP":
+        return "webp"
+    return None
+
+
+def has_image_container(path):
+    """True when the file is a complete PNG, JPEG or WebP, whatever its suffix says.
+
+    A file with another suffix (not an image the Kit writes) is not checked."""
+    if path.stat().st_size < 12:
+        return False
+    kind = image_format(path)
+    if kind is None:
+        return path.suffix.lower() not in (".jpg", ".jpeg", ".png", ".webp")
+    with path.open("rb") as stream:
+        if kind == "jpeg":
+            # Some encoders pad after the end marker; accept it within the last bytes.
+            tail_start = max(0, path.stat().st_size - 64)
+            stream.seek(tail_start)
+            return b"\xff\xd9" in stream.read()
+        if kind == "png":
             stream.seek(-12, 2)
-            return (
-                header.startswith(b"\x89PNG\r\n\x1a\n")
-                and stream.read(12)[4:8] == b"IEND"
-            )
-        if suffix == ".webp":
-            return (
-                header.startswith(b"RIFF")
-                and header[8:12] == b"WEBP"
-                and (
-                    int.from_bytes(header[4:8], "little") + 8 == path.stat().st_size
-                )
-            )
-        return True
+            return stream.read(12)[4:8] == b"IEND"
+        stream.seek(4)
+        return int.from_bytes(stream.read(4), "little") + 8 == path.stat().st_size
 
 
 def compare_style(root, target, render):

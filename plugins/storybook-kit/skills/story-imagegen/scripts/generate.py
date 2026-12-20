@@ -11,6 +11,12 @@ The script never retries an attempt on its own: `reuse` jobs are skipped, and
 `retry_needed` jobs run only with --retry. A `reconcile` job (a call whose outcome is
 unknown) never runs here: resolve it first with record_attempt.py --image (it arrived)
 or --reconciled "<what was checked>" (it did not), so a lost submission is not paid twice.
+
+The backend's effective settings (model, size, quality, command) are resolved before
+planning and recorded in each receipt as `effective`. A matching result made by
+another backend or with other effective settings is reported as `other_backend`:
+select that result, or pass --rerun-other-backend to make a new one with this backend.
+The output may be PNG, JPEG or WebP; the stored file gets the suffix of its real format.
 """
 
 import sys
@@ -35,9 +41,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from attempts import finish, open_receipt, plan, project_path, write
-
-SIZES = {"landscape": "1536x1024", "portrait": "1024x1536", "square": "1024x1024"}
+from attempts import effective_settings, finish, job_key, open_receipt, plan, project_path, write
 
 
 def codex_cli(root, job, prompt, inputs, output, timeout):
@@ -87,13 +91,13 @@ def openai_api(root, job, prompt, inputs, output, timeout):
     key = os.environ.get("OPENAI_API_KEY")
     if not key:
         raise RuntimeError("OPENAI_API_KEY is not set")
-    settings = job["settings"]
-    aspect = settings.get("aspect", "landscape").split()[0]
+    # The same resolved values that the receipt records as `effective`.
+    resolved = effective_settings("openai", job)
     fields = {
-        "model": settings.get("model", "gpt-image-1"),
+        "model": resolved["model"],
         "prompt": prompt,
-        "size": settings.get("size", SIZES.get(aspect, "1536x1024")),
-        "quality": settings.get("quality", "high"),
+        "size": resolved["size"],
+        "quality": resolved["quality"],
         "n": "1",
     }
     headers = {"Authorization": f"Bearer {key}"}
@@ -137,8 +141,8 @@ def command_backend(template):
     return run
 
 
-def run_job(root, job, backend_name, backend, timeout):
-    path, receipt = open_receipt(root, job, backend_name)
+def run_job(root, job, backend_name, backend, timeout, effective):
+    path, receipt = open_receipt(root, job, backend_name, effective)
     prompt = project_path(root, job["prompt"]).read_text(encoding="utf-8")
     inputs = [project_path(root, entry["path"]) for entry in job["inputs"]]
     receipt["status"] = "requested"
@@ -180,6 +184,10 @@ def main():
         "--retry", action="store_true",
         help="also run retry_needed jobs (reconcile jobs never run: resolve them with record_attempt.py)"
     )
+    parser.add_argument(
+        "--rerun-other-backend", action="store_true",
+        help="also run other_backend jobs: a matching result exists, made by another backend or settings"
+    )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
     root = args.project.resolve()
@@ -190,49 +198,80 @@ def main():
         "openai": openai_api,
         "command": command_backend(args.command or ""),
     }[args.backend]
+    def effective(job):
+        return effective_settings(args.backend, job, args.command)
+
     try:
-        report = plan(root, args.plan)
+        report = plan(root, args.plan, effective)
         jobs = {
-            job["id"]: job
+            job_key(job): job
             for job in json.loads(project_path(root, args.plan).read_text())["jobs"]
         }
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Could not read the render plan: {error}\n")
-    runnable = {"ready"} | ({"retry_needed"} if args.retry else set())
+    runnable = (
+        {"ready"}
+        | ({"retry_needed"} if args.retry else set())
+        | ({"other_backend"} if args.rerun_other_backend else set())
+    )
     selected = [
         entry
         for entry in report["jobs"]
         if entry["status"] in runnable and (not args.only or entry["id"] in args.only)
     ]
+    def label(entry):
+        return entry["id"] + (f" ({entry['candidate']})" if entry.get("candidate") is not None else "")
+
+    def skip(entry):
+        item = {"id": entry["id"], "status": entry["status"]}
+        if entry.get("candidate") is not None:
+            item["candidate"] = entry["candidate"]
+        if entry["status"] == "other_backend":
+            item.update(made_by=entry["made_by"], result=entry["result"]["path"], receipt=entry["receipt"])
+        return item
+
     skipped = [
-        {"id": entry["id"], "status": entry["status"]}
+        skip(entry)
         for entry in report["jobs"]
         if entry not in selected and (not args.only or entry["id"] in args.only)
     ]
-    over_limit = [entry["id"] for entry in selected[args.limit :]]
+    over_limit = [label(entry) for entry in selected[args.limit :]]
     selected = selected[: max(args.limit, 0)]
     if args.dry_run:
         print(
             json.dumps(
                 {
-                    "would_run": [e["id"] for e in selected],
+                    "would_run": [label(e) for e in selected],
+                    "effective": {label(e): e["effective"] for e in selected},
                     "over_limit": over_limit,
                     "skipped": skipped,
                 },
                 indent=2,
+                ensure_ascii=False,
             )
         )
         return
     results = []
     with concurrent.futures.ThreadPoolExecutor(max_workers=max(args.jobs, 1)) as pool:
-        futures = [
+        futures = {
             pool.submit(
-                run_job, root, jobs[entry["id"]], args.backend, backend, args.timeout
-            )
+                run_job,
+                root,
+                jobs[(entry["id"], entry.get("candidate"))],
+                args.backend,
+                backend,
+                args.timeout,
+                entry["effective"],
+            ): entry
             for entry in selected
-        ]
+        }
         for future in concurrent.futures.as_completed(futures):
-            path, receipt = future.result()
+            try:
+                path, receipt = future.result()
+            except Exception as error:  # noqa: BLE001 - report the rest of the batch
+                results.append({"id": futures[future]["id"], "receipt": None, "status": "error",
+                                "image": None, "error": str(error)[-2000:]})
+                continue
             results.append(
                 {
                     "id": path.parent.parent.name,
@@ -240,9 +279,11 @@ def main():
                     "status": receipt["status"],
                     "image": receipt.get("result", {}).get("path"),
                     "error": receipt.get("error"),
+                    **({"unverified_output": receipt["unverified_output"]}
+                       if receipt.get("unverified_output") else {}),
                 }
             )
-    results.sort(key=lambda item: item["id"])
+    results.sort(key=lambda item: (item["id"], item["receipt"] or ""))
     print(
         json.dumps(
             {"results": results, "over_limit": over_limit, "skipped": skipped},

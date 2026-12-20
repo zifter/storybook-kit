@@ -41,7 +41,13 @@ LENGTH_TOLERANCE = 0.2
 SENTENCE_LIMITS = ((3, 8, 12), (5, 10, 16), (7, 12, 20), (9, 14, 25), (18, 18, 35))
 
 WORD = re.compile(r"[^\W_]+(?:[-'’][^\W_]+)*")
-SENTENCE = re.compile(r"\S.*?(?:[.!?…]+[\"'»”’)\]]*(?=\s|$)|$)", re.DOTALL)
+# A sentence ends at . ! ? … followed by a space or the end, or at the full-width
+# 。！？ of Chinese and Japanese, which are not followed by a space.
+SENTENCE = re.compile(r"\S.*?(?:[.!?…]+[\"'»”’)\]]*(?=\s|$)|[。！？]+[」』”’）)]*|$)", re.DOTALL)
+# Languages written without spaces between words: words cannot be counted reliably, so
+# length, sentence and refrain rules need a timed reading and the reviewer's verdict.
+UNSEGMENTED = {"zh", "ja", "ko", "th", "lo", "km", "my", "bo", "dz"}
+UNSEGMENTED_RULES = ("R02", "R03", "R11", "R25")
 SCENE_HEADING = re.compile(r"^#{1,6}[ \t]+(S[0-9]+)\b(.*)$")
 HEADING = re.compile(r"^#{1,6}[ \t]")
 LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
@@ -76,7 +82,16 @@ BRIEF_FIELDS = (
     "Names",
     "Style reference",
 )
-BRIEF_OPTIONAL = ("Read-aloud pace", "Conditions", "Text", "Deferred languages", "Retelling source", "Notes")
+BRIEF_OPTIONAL = ("Read-aloud pace", "Conditions", "Text", "Profile", "Deferred languages", "Retelling source",
+                  "Notes")
+# With `Text: supplied` the story already exists: these fields describe it and may be
+# left out (the owner's words are kept as they are).
+SUPPLIED_OPTIONAL = ("Occasion", "Read-aloud time", "Genre", "Setting", "Plot type", "Companions",
+                     "Franchise requests", "Tone")
+DEFAULT_PROFILE = "narrative"
+# "up to 3 minutes", "no more than 3", "до 3 минут": a ceiling, not a target.
+CEILING = re.compile(r"\b(?:up to|at most|no more than|not more than|max(?:imum)?|under|less than|within)\b|≤|<=|"
+                     r"не больше|не более|максимум|(?<!\w)до\s*\d", re.IGNORECASE)
 CONDITION_NAMES = ("journey", "bedtime", "real-place", "franchise", "retelling")
 TEXT_MODES = ("new", "supplied", "adapted")
 RETELLING = re.compile(r"retell|fairy[- ]tale retelling|folk tale|пересказ|по мотивам", re.IGNORECASE)
@@ -140,8 +155,12 @@ def parse_pace(value):
     return paces
 
 
-def length_band(target_words, tolerance=LENGTH_TOLERANCE):
+def length_band(target_words, tolerance=LENGTH_TOLERANCE, kind="range"):
+    """The R02 limits: the range widened by the margin. A ceiling has no lower limit
+    and no margin above it."""
     low, high = target_words
+    if kind == "ceiling":
+        return [0, high]
     return [round(low * (1 - tolerance)), round(high * (1 + tolerance))]
 
 
@@ -167,9 +186,18 @@ def minutes(count, wpm):
     return round(count / wpm, 1)
 
 
-def target_words(minutes_range, wpm):
+def target_words(minutes_range, wpm, kind="range"):
+    """Words for a read-aloud time. A ceiling ("up to 3 minutes") targets half to all
+    of it; a range or an approximate time targets the range itself."""
     low, high = minutes_range
+    if kind == "ceiling":
+        return [round(high * wpm / 2), round(high * wpm)]
     return [round(low * wpm), round(high * wpm)]
+
+
+def is_segmented(language):
+    """False for languages written without spaces between words (zh, ja, th, ...)."""
+    return (language or "").split("-")[0].lower() not in UNSEGMENTED
 
 
 def read_aloud_text(line):
@@ -310,11 +338,12 @@ def repeated(scenes, size, times):
                 phrase = " ".join(tokens[start:start + size])
                 count, where = seen.get(phrase, (0, set()))
                 seen[phrase] = (count + 1, where | {scene["id"]})
-    several = len(scenes) > 1
+    # A refrain returns across scenes: a phrase repeated inside one scene (or in a
+    # one-scene book) is not one, as R11 says.
     return sorted(
         phrase
         for phrase, (count, where) in seen.items()
-        if count >= times and (len(where) >= 2 or not several)
+        if count >= times and len(where) >= 2
     )
 
 
@@ -332,14 +361,19 @@ def stats(text, language, age=None, wpm=None):
     lengths = sentences(paragraphs)
     limits = sentence_limits(age)
     total = sum(word_count(p) for p in paragraphs)
+    average = sum(lengths) / len(lengths) if lengths else 0
     return {
         "title": book["title"],
         "language": language,
+        "segmented": is_segmented(language),
         "words": total,
         "wpm": pace,
         "minutes": minutes(total, pace),
+        # Unrounded values for comparisons; the rounded ones are for display.
+        "minutes_exact": total / pace if pace else 0,
         "sentences": len(lengths),
-        "average_sentence_words": round(sum(lengths) / len(lengths), 1) if lengths else 0,
+        "average_sentence_words": round(average, 1),
+        "average_sentence_words_exact": average,
         "longest_sentence_words": max(lengths, default=0),
         "sentence_limits": limits,
         "sentences_over_maximum": sum(length > limits["maximum"] for length in lengths),
@@ -361,8 +395,9 @@ def stats(text, language, age=None, wpm=None):
 def sentences_ok(data):
     """Average within the band; at most 5% of sentences over the maximum, none over 1.5 times it."""
     limits = data["sentence_limits"]
+    average = data.get("average_sentence_words_exact", data["average_sentence_words"])
     return (
-        data["average_sentence_words"] <= limits["average"]
+        average <= limits["average"]
         and data["sentences_over_maximum"] <= data["sentences"] * 0.05
         and data["longest_sentence_words"] <= limits["maximum"] * 1.5
     )
@@ -522,6 +557,16 @@ def parse_languages(value):
     return [token for token in re.split(r"[\s,;/]+", head) if token]
 
 
+def minutes_kind(value):
+    """How the owner gave the time: 'ceiling' (up to 3), 'range' (2-3) or 'about' (3)."""
+    span = parse_minutes(value)
+    if span is None:
+        return None
+    if CEILING.search(value or ""):
+        return "ceiling"
+    return "range" if span[0] != span[1] else "about"
+
+
 def parse_minutes(value):
     match = MINUTES.search(value or "")
     if not match:
@@ -534,6 +579,10 @@ def parse_minutes(value):
     low = float(match[1].replace(",", "."))
     high = float(match[2].replace(",", ".")) if match[2] else low
     return [low, high] if low <= high else None
+
+
+def load_profiles():
+    return json.loads(RULES.read_text(encoding="utf-8")).get("profiles", {})
 
 
 def parse_age(value):
@@ -602,12 +651,17 @@ def parse_brief(text, wpm=None):
     fields = {m["name"].strip(): m["value"] for m in BRIEF_FIELD.finditer(text)}
     status = BRIEF_STATUS.search(text)
     problems = []
-    missing = [name for name in BRIEF_FIELDS if name not in fields]
-    open_fields = [name for name in BRIEF_FIELDS if name in fields and unknown(fields[name])]
+    mode = (fields.get("Text") or "new").strip().lower().split()[0] if fields.get("Text") else "new"
+    required = [name for name in BRIEF_FIELDS if not (mode == "supplied" and name in SUPPLIED_OPTIONAL)]
+    missing = [name for name in required if name not in fields]
+    open_fields = [name for name in required if name in fields and unknown(fields[name])]
     problems += [f"missing field: {name}" for name in missing]
     problems += [f"field not answered: {name}" for name in open_fields]
     problems += [f"field not answered: {name}" for name in BRIEF_OPTIONAL
                  if name in fields and name != "Notes" and unknown(fields[name])]
+    problems += [f"field not answered: {name}" for name in BRIEF_FIELDS
+                 if name not in required and name in fields and unknown(fields[name])
+                 and not re.search(r"from the text|из текста|как в тексте", fields[name], re.IGNORECASE)]
     warnings = []
     state = status["status"].lower() if status else None
     if state != "confirmed":
@@ -647,6 +701,7 @@ def parse_brief(text, wpm=None):
     if "Reader" in fields and not unknown(fields["Reader"]) and age is None:
         problems.append("Reader: no age (for example 'Mia, 6')")
     span = parse_minutes(fields.get("Read-aloud time"))
+    kind = minutes_kind(fields.get("Read-aloud time"))
     if "Read-aloud time" in fields and not unknown(fields["Read-aloud time"]) and span is None:
         problems.append("Read-aloud time: expected minutes, for example '5-7 minutes'")
     paces = parse_pace(fields.get("Read-aloud pace"))
@@ -664,7 +719,13 @@ def parse_brief(text, wpm=None):
     franchise = fields.get("Franchise requests", "")
     if franchise and not unknown(franchise) and not is_none(franchise) and not AGREED.search(franchise):
         problems.append("Franchise requests: record that the owner was told about the original creature and agreed")
-    mode = (fields.get("Text") or "new").strip().lower().split()[0] if fields.get("Text") else "new"
+    profiles = load_profiles()
+    profile = (fields.get("Profile") or DEFAULT_PROFILE).strip().lower().split()[0] \
+        if fields.get("Profile") and not unknown(fields["Profile"]) else DEFAULT_PROFILE
+    if profile not in profiles or profile == "supplied":
+        choices = ", ".join(name for name in profiles if name != "supplied")
+        problems.append(f"Profile: expected one of {choices} (supplied text is set with 'Text: supplied')")
+        profile = DEFAULT_PROFILE
     if mode not in TEXT_MODES:
         problems.append(f"Text: expected one of {', '.join(TEXT_MODES)} (a new story, the owner's supplied text, "
                         "or an adaptation of it)")
@@ -707,9 +768,9 @@ def parse_brief(text, wpm=None):
     if span:
         for language in languages:
             pace = wpm_for(language, wpm, paces)
-            words_range = target_words(span, pace)
-            targets[language] = {"wpm": pace, "minutes": span, "words": words_range,
-                                 "limit": length_band(words_range)}
+            words_range = target_words(span, pace, kind)
+            targets[language] = {"wpm": pace, "minutes": span, "minutes_kind": kind, "words": words_range,
+                                 "limit": length_band(words_range, kind=kind)}
     return {
         "status": state,
         "fields": fields,
@@ -719,11 +780,13 @@ def parse_brief(text, wpm=None):
         "reader_age": age,
         "languages": languages,
         "read_aloud_minutes": span,
+        "read_aloud_kind": kind,
         "targets": targets,
         "names": parse_names(fields.get("Names")),
         "paces": paces,
         "likeness": likeness,
         "text_mode": mode,
+        "profile": profile,
         "deferred_languages": deferred,
         "applies": sorted(applies),
         "problems": problems,

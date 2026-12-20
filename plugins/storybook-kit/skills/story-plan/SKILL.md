@@ -5,6 +5,14 @@ description: Plan a new story from a confirmed brief. Propose two or three short
 
 # Plan the story
 
+## At a glance
+
+- **Needs:** a confirmed brief and, for a real place, the setting research.
+- **Stop when:**
+  - the owner has not chosen or merged a concept (an explicit "you choose" from the owner is recorded as the choice).
+  - the brief and a gate rule conflict for this profile: ask which may move.
+- **Leaves:** `plan/concepts-vNN.md` with `## Choice` and `plan/outline-vNN.md`.
+
 Work from the confirmed [brief](../story-brief/references/brief.md) and, for a real
 place, the [setting research](../story-research/SKILL.md). Planning is cheap; a
 wrong premise found after drafting costs a rewrite. Follow the
@@ -28,8 +36,13 @@ All of them must match the brief's plot type and genre (R01): three takes on the
 adventure the owner asked for, not one adventure, one lullaby and one mystery.
 Show the pitches to the owner and **wait**: the owner picks one, merges several or
 asks for others. Record the choice under `## Choice` in the file and point
-`artifacts.concepts` at it. If the owner reserved no choice and said "just write",
-pick the one closest to the brief and say which and why.
+`artifacts.concepts` at it. If the owner explicitly delegated the choice ("just
+write", "you choose"), that delegation is the owner's decision: pick the one closest
+to the brief, and record under `## Choice` the concept, why, and the owner's words that
+delegated it, so the choice requirement is met by the owner's delegation, not skipped.
+For a `lyrical`, `explanatory` or `memoir` [profile](../story-write/references/story-rules.md#profiles)
+the pitches follow that form (a lullaby has a mood and an image sequence, not a hero
+goal); the rules the profile makes advisory are not forced into them.
 
 Every name the chosen concept invents (a creature, a side character, a named place
 in the story world) goes into the brief: write a new brief version with each name
