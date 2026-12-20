@@ -41,6 +41,14 @@ Read the guide for the agent you are running in before the first call:
 If no backend is available, stop at the composed prompts, mark the scenes
 `awaiting render` in `review.md`, and say which backend would unblock them.
 
+Name your agent session on every call: `--session <id>` on `generate.py` and
+`record_attempt.py` (or `export STORYBOOK_SESSION=<id>` once), with your host's
+session or conversation ID or any string that stays the same for this session. Each
+receipt records it as `generator_session`. You never review your own images: the
+[fresh-eyes review](../story-review/SKILL.md#fresh-eyes-review) runs in another
+session, and the release audit fails a review from the generating session or for an
+image whose generator session is unknown.
+
 ## 2. Check before spending
 
 - Run `compose_prompt.py` for the scenes (see the render stage). It writes the
@@ -73,6 +81,8 @@ If no backend is available, stop at the composed prompts, mark the scenes
    `python3 <skill-dir>/../story-review/scripts/contact_sheet.py <book> --candidates --output <sheet>.jpg`.
    A batch with a shared defect (wrong background, wrong time of day) is fixed
    in the world register or the spec, recomposed, and only then regenerated.
+   The sheet is for gross defects: faces and hands are judged at full size in the
+   fresh-eyes review, never on the sheet.
 
 ## 4. Record every call
 

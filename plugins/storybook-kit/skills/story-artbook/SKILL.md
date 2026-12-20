@@ -35,7 +35,12 @@ back to the [brief](../story-brief/SKILL.md).
    front, three-quarter left, three-quarter right, profile, back, and a face
    close-up, all on one sheet at the same scale. It is the character's `character`
    card on the [board](../story-workflow/references/artbook-board.md) and its
-   dedicated reference.
+   dedicated reference. Draw the turnaround sheet, its face close-up included, with a
+   **neutral, relaxed face**: level brows, eyes forward, mouth closed and relaxed,
+   head straight. No smile, smirk, raised brow or pout: the sheet is identity, not
+   mood (a real lesson: a sheet with a raised brow and pursed lips became the face of
+   four scenes in a row). `study_job.py --kind character` adds this rule to the
+   sheet's prompt.
 2. **Likeness from photos.** When the brief's Likeness says a person is drawn from
    photos, use the owner's photos as the generator's input from where the owner
    keeps them. Never copy them into the book folder, a reference register, a render
@@ -46,25 +51,32 @@ back to the [brief](../story-brief/SKILL.md).
    or more), on-model with the turnaround sheet: eight to ten clearly different
    emotions the story needs (for example happy, curious, proud, surprised, worried,
    tired, sad, scared, determined, sleepy), each labelled, same face, hair and
-   clothes. It is a `character` card with the id `<character>-expressions`. A
-   turnaround sheet carries one expression; without this sheet every scene inherits
-   it (a real lesson: every character smiled the same smile in every scene).
+   clothes. It is a `character` card with the id `<character>-expressions`. The
+   prompt composer attaches it to every scene with the character, naming the row of
+   the spec's emotion, and tells the generator not to copy the expression or head
+   tilt of the turnaround sheet; a scene still inherits whatever face the turnaround
+   sheet shows, so keep that one neutral (a real lesson: every character smiled the
+   same smile in every scene).
 4. **Height line-up** made from the approved sheets: all main characters side by
    side, front view, on one ground line with faint height marks, in the brief's
    relative heights (or the owner's answer). It is a `scene` card with the id
    `lineup` on the board. Crop nothing from it; the sheets stay the references.
 5. **Owner approval.** Show the sheets, the expression sheets and the line-up together
    and ask for changes (face, hair, beard or moustache, clothes, height, an emotion
-   that reads wrong). Redo only what the owner names.
+   that reads wrong). Ask explicitly whether **the turnaround faces are neutral**
+   (level brows, eyes forward, mouth closed, head straight, in every view and the
+   close-up); redraw any sheet that is not. Redo only what the owner names.
    When the owner approves, record it:
 
    ```sh
-   python3 <skill-dir>/../story-approve/scripts/approval.py record library/<book-id> --cast --by owner --note "<what the owner said>"
+   python3 <skill-dir>/../story-approve/scripts/approval.py record library/<book-id> --cast --neutral-confirmed --by owner --note "<what the owner said>"
    ```
 
-   It stores the SHA-256 of every character card's image (turnaround and expression
-   sheets) and the line-up in `cast_approval` in `project.json`, and warns about a
-   main character without an expression sheet. `approval.py check library/<book-id> --cast`
+   `--neutral-confirmed` is required: it records that the owner confirmed the neutral
+   faces (`neutral_faces_confirmed`); an approval without it is `unconfirmed` and does
+   not pass the check. It stores the SHA-256 of every character card's image
+   (turnaround and expression sheets) and the line-up in `cast_approval` in
+   `project.json`, and warns about a main character without an expression sheet. `approval.py check library/<book-id> --cast`
    exits 0 only while the cards are unchanged; [render](../story-render/SKILL.md) and
    [image generation](../story-imagegen/SKILL.md) check it before the first scene.
    A new, changed or removed card makes it stale: show the change and record again.

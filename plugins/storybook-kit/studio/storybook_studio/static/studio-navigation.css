@@ -462,7 +462,7 @@
 .status-approved, .status-done { color: #1d5a3f; background: #e4f0e8 }
 .status-current, .status-built { color: #215242; background: #e8ebdf }
 .status-missing, .status-open, .status-unchecked, .status-none { color: #7a4b00; background: #fbf0d9 }
-.status-stale, .status-failing { color: #8a3a00; background: #fde6d6 }
+.status-stale, .status-failing, .status-unconfirmed { color: #8a3a00; background: #fde6d6 }
 .status-invalid { color: #8f1f1f; background: #fbe3e3 }
 .status-unknown, .status-skipped, .status-n\/a, .status-started, .status-not { color: #4c5752; background: #eceee8 }
 

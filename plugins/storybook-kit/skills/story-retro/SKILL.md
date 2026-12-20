@@ -48,7 +48,10 @@ stage such as `manuscript_revisions`, `style_changed`, `scene_regenerations`,
 planned jobs, before the first recorded approval in `approval_history`, compared by
 time; without a history, before the date of `manuscript_approval`, or with none; a
 receipt that names `approved_text_sha256` was made under an approval),
-`undated_receipts` (calls with no time, which cannot be placed), `related_book` and
+`undated_receipts` (calls with no time, which cannot be placed), `comment_themes`
+(owner comments about faces or hands, in English or Russian), `recurring_complaint`
+(one such theme on two or more dates: the complaint came back after a fix, so look
+for the mechanism, not the symptom), `related_book` and
 `split_translation` (only when the other book also shares the cast, the stored images
 or the scene shape: the same scene IDs with the same number of paragraphs). The
 versions include the brief, concepts, outline, setting research, manuscript,

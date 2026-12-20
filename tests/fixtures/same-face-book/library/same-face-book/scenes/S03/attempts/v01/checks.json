@@ -1,0 +1,34 @@
+{
+  "scene": "S03",
+  "spec": "scenes/S03/spec-v01.md",
+  "anchor": "Papa unfolded the map under a tree.",
+  "time": null,
+  "must_show": [
+    "Emotion: Papa — puzzled; head bent over the map",
+    "Emotion: Kid — curious; leaning in to see the map",
+    "Papa reads the map",
+    "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+    "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec"
+  ],
+  "hands": [],
+  "people": [
+    {
+      "character": "papa",
+      "name": "Papa",
+      "emotion": "puzzled",
+      "hands": false
+    },
+    {
+      "character": "kid",
+      "name": "Kid",
+      "emotion": "curious",
+      "hands": false
+    }
+  ],
+  "continuity": [],
+  "must_not_show": [
+    "Papa with the default face of the turnaround sheet; any expression other than puzzled",
+    "Kid with the default face of the turnaround sheet; any expression other than curious",
+    "Characters other than those listed."
+  ]
+}

@@ -52,3 +52,12 @@ Do not open dozens of full PNG files one by one. Build a sheet first:
 `python3 <skill-dir>/../story-review/scripts/contact_sheet.py <book> --candidates --output <scratch>/sheet.jpg`,
 read it, then open full-size crops only where a check needs detail (a small prop,
 eyes in the bushes, what a window shows).
+
+## Session and review
+
+Set `STORYBOOK_SESSION` to this conversation's session ID (or pass `--session`) before
+`generate.py` or `record_attempt.py`, so every receipt names the generating session.
+The [fresh-eyes review](../../story-review/SKILL.md#fresh-eyes-review) of those images
+runs in a subagent (or another Claude Code or Codex session) that gets only the image,
+the spec's Anchor and `Emotion:` lines, the expression sheet and `checks.json`, never
+the prompt, and writes the record with its own `--session`.

@@ -5,6 +5,11 @@ The prompt is assembled from the scene spec's `## Render brief`, the visible
 characters and their states, the world register (time of day, places, props and
 continuity constraints for everything not in the frame) and the selected style.
 
+A character's turnaround sheet fixes identity only: the prompt says not to copy its
+facial expression or head tilt, attaches the character's expression sheet
+(`<character>-expressions`) with the row to use, and puts the spec's `Emotion:` lines
+and the hands lines in their own FACES AND BODY block after the characters.
+
 Each composition is frozen in its own `scenes/<S>/attempts/vNN/` folder: the prompt,
 the checks, the style used, a copy of the spec and the ordered inputs with their
 hashes. A folder is reused only when all of them are identical; any other change makes
@@ -30,6 +35,7 @@ import sys
 from pathlib import Path
 
 import board_schema
+import expressions
 import world_state
 from style_status import project_path, read_object, selected_style
 
@@ -43,6 +49,7 @@ CANDIDATE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
 # Sections the composer reads; notes for people may use these too.
 READ_SECTIONS = {"render brief", "must show", "must not show", "anchor"}
 NOTE_SECTIONS = {"notes", "placement", "reveal", "known", "reader notes", "text area"}
+EXPRESSIONS = "-expressions"
 FROZEN = ("prompt.md", "checks.json", "style.json", "spec.md", "inputs.json")
 
 
@@ -197,7 +204,13 @@ def compose(root, scene, aspect, generator, settings):
             "do not copy its composition or poses."
         )
     ]
-    character_lines, character_checks = [], []
+    names = expressions.character_names(register)
+    emotions = expressions.emotion_lines(spec["must_show"], names)
+    visible_ids = list(dict.fromkeys(entry["character"] for entry in visible))
+    hands = expressions.hands_needed(
+        [spec["brief"], *spec["must_show"]], visible_ids, names
+    )
+    character_lines, character_checks, face_lines, hand_checks, people = [], [], [], [], []
     for entry in visible:
         character = cast[entry["character"]]
         state = next(s for s in character["states"] if s["id"] == entry["state"])
@@ -209,7 +222,8 @@ def compose(root, scene, aspect, generator, settings):
             line += f" In this scene: {look}."
         character_lines.append(line)
         character_checks.append(
-            f"{character['name']} ({entry['character']}/{entry['state']}) matches the reference"
+            f"{character['name']} ({entry['character']}/{entry['state']}) matches the reference's identity "
+            "(face shape, hair, clothes), with the expression from the spec"
         )
         if (ref := state.get("reference_item")) and ref in items:
             inputs.append(
@@ -220,8 +234,44 @@ def compose(root, scene, aspect, generator, settings):
                 }
             )
             reference_lines.append(
-                f"{character['name']} ({entry['state']}): match appearance, proportions and clothing exactly."
+                f"{character['name']} ({entry['state']}): match face shape, hair, proportions and clothing; "
+                "do not copy the facial expression or head tilt from this sheet."
             )
+        emotion = emotions.get(entry["character"])
+        sheet = items.get(f"{entry['character']}{EXPRESSIONS}")
+        if sheet and sheet.get("kind") == "character" and sheet.get("image") \
+                and not any(i["id"] == sheet["id"] for i in inputs):
+            inputs.append({"role": "expressions", "id": sheet["id"], "path": sheet["image"]})
+            reference_lines.append(
+                f"{character['name']} expression sheet: use only the row labelled '{emotion['emotion']}' "
+                "for the face."
+                if emotion
+                else f"{character['name']} expression sheet: use only the row that matches the emotion "
+                "in FACES AND BODY for the face."
+            )
+        if emotion:
+            face_lines.append(
+                f"- {character['name']}: {emotion['emotion']}"
+                + (f"; {emotion['body']}" if emotion["body"] else "")
+                + "."
+            )
+        if entry["character"] in hands and entry["character"] not in [p["character"] for p in people]:
+            face_lines.append(
+                f"- Draw {character['name']}'s hands as a distinct left and right hand: five fingers each, "
+                "the thumb on the correct side, palm or back as the action needs (palms on the surface "
+                "when pushing), never two mirrored copies."
+            )
+            hand_checks.append(
+                f"{character['name']}'s hands: five fingers each, left/right and palm side consistent "
+                "with the action, no mirrored copies"
+            )
+        if entry["character"] not in [p["character"] for p in people]:
+            people.append({
+                "character": entry["character"],
+                "name": character["name"],
+                "emotion": emotion["emotion"] if emotion else None,
+                "hands": entry["character"] in hands,
+            })
 
     time_line, place_lines, continuity = "", [], []
     if world:
@@ -292,6 +342,11 @@ def compose(root, scene, aspect, generator, settings):
         blocks.append(
             "CHARACTERS IN THE FRAME (no others)\n" + "\n".join(character_lines)
         )
+    if face_lines:
+        blocks.append(
+            "FACES AND BODY (each face shows this emotion, not the reference sheet's)\n"
+            + "\n".join(face_lines)
+        )
     if place_lines:
         blocks.append("PLACES AND PROPS IN THE FRAME\n" + "\n".join(place_lines))
     if continuity:
@@ -299,9 +354,11 @@ def compose(root, scene, aspect, generator, settings):
             "CONTINUITY (whole frame, background included)\n"
             + "\n".join(f"- {line}" for line in continuity)
         )
-    if spec["must_show"]:
+    emotion_bullets = {value["line"] for value in emotions.values()}
+    other_must = [line for line in spec["must_show"] if line not in emotion_bullets]
+    if other_must:
         blocks.append(
-            "MUST SHOW\n" + "\n".join(f"- {line}" for line in spec["must_show"])
+            "MUST SHOW\n" + "\n".join(f"- {line}" for line in other_must)
         )
     blocks.append("MUST NOT SHOW\n" + "\n".join(f"- {line}" for line in must_not))
     blocks.append(f"STYLE\n{style_text}")
@@ -313,6 +370,8 @@ def compose(root, scene, aspect, generator, settings):
         "anchor": spec["anchor"],
         "time": time_line or None,
         "must_show": [*spec["must_show"], *character_checks],
+        "hands": hand_checks,
+        "people": people,
         "continuity": continuity,
         "must_not_show": must_not,
     }

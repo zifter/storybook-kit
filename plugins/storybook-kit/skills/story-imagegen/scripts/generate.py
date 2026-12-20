@@ -17,6 +17,10 @@ planning and recorded in each receipt as `effective`. A matching result made by
 another backend or with other effective settings is reported as `other_backend`:
 select that result, or pass --rerun-other-backend to make a new one with this backend.
 The output may be PNG, JPEG or WebP; the stored file gets the suffix of its real format.
+
+--session (or $STORYBOOK_SESSION) records the agent session that runs the generator as
+`generator_session` in every receipt. The fresh-eyes review must come from another
+session (story-review), and the audit compares the two.
 """
 
 import sys
@@ -41,7 +45,7 @@ import urllib.request
 import uuid
 from pathlib import Path
 
-from attempts import effective_settings, finish, job_key, open_receipt, plan, project_path, write
+from attempts import effective_settings, finish, job_key, open_receipt, plan, project_path, session_id, write
 
 
 def codex_cli(root, job, prompt, inputs, output, timeout):
@@ -141,8 +145,8 @@ def command_backend(template):
     return run
 
 
-def run_job(root, job, backend_name, backend, timeout, effective):
-    path, receipt = open_receipt(root, job, backend_name, effective)
+def run_job(root, job, backend_name, backend, timeout, effective, session=None):
+    path, receipt = open_receipt(root, job, backend_name, effective, session)
     prompt = project_path(root, job["prompt"]).read_text(encoding="utf-8")
     inputs = [project_path(root, entry["path"]) for entry in job["inputs"]]
     receipt["status"] = "requested"
@@ -187,6 +191,10 @@ def main():
     parser.add_argument(
         "--rerun-other-backend", action="store_true",
         help="also run other_backend jobs: a matching result exists, made by another backend or settings"
+    )
+    parser.add_argument(
+        "--session",
+        help="the agent session that generates (default: $STORYBOOK_SESSION); recorded as generator_session",
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -262,6 +270,7 @@ def main():
                 backend,
                 args.timeout,
                 entry["effective"],
+                session_id(args.session),
             ): entry
             for entry in selected
         }

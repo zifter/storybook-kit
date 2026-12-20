@@ -1,0 +1,19 @@
+{
+  "schema_version": 1,
+  "comments": [
+    {
+      "id": "c1",
+      "artifact": "renders/s03/attempts/v01.json",
+      "scene": "S03",
+      "text": "Papa makes the same silly face here as in the gate scene.",
+      "created_at": "2026-12-10T18:00:00+00:00"
+    },
+    {
+      "id": "c2",
+      "artifact": "renders/s06/attempts/v01.json",
+      "scene": "S06",
+      "text": "Same face again after the fix. And the hands look mirrored.",
+      "created_at": "2026-12-19T18:00:00+00:00"
+    }
+  ]
+}

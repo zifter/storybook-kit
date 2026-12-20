@@ -1,0 +1,36 @@
+{
+  "scene": "S05",
+  "spec": "scenes/S05/spec-v01.md",
+  "anchor": "They crossed the little bridge together.",
+  "time": null,
+  "must_show": [
+    "Emotion: Papa — happy; laughing, arm round Kid",
+    "Emotion: Kid — scared; holding Papa's sleeve",
+    "both on a little bridge",
+    "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+    "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec"
+  ],
+  "hands": [
+    "Kid's hands: five fingers each, left/right and palm side consistent with the action, no mirrored copies"
+  ],
+  "people": [
+    {
+      "character": "papa",
+      "name": "Papa",
+      "emotion": "happy",
+      "hands": false
+    },
+    {
+      "character": "kid",
+      "name": "Kid",
+      "emotion": "scared",
+      "hands": true
+    }
+  ],
+  "continuity": [],
+  "must_not_show": [
+    "Papa with the default face of the turnaround sheet; any expression other than happy",
+    "Kid with the default face of the turnaround sheet; any expression other than scared",
+    "Characters other than those listed."
+  ]
+}

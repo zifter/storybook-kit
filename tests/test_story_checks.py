@@ -357,13 +357,14 @@ class CastApprovalTests(Book):
 
     def test_cast_needs_turnarounds_and_a_lineup(self):
         board = self.board()
-        done = run(APPROVAL, "record", self.book, "--cast", "--by", "owner")
+        done = run(APPROVAL, "record", self.book, "--cast", "--neutral-confirmed", "--by", "owner")
         self.assertEqual(done.returncode, 1)
         self.assertIn("no height line-up", done.stderr)
         board["items"].append({"id": "lineup", "kind": "scene", "title": "Cast line-up", "image": "artbook/lineup.png"})
         (self.book / "artbook/board-v01.json").write_text(json.dumps(board), encoding="utf-8")
         self.assertEqual(run(APPROVAL, "check", self.book, "--cast", "--quiet").stdout.strip(), "cast: missing")
-        done = run(APPROVAL, "record", self.book, "--cast", "--by", "owner", "--date", "2026-12-20")
+        done = run(APPROVAL, "record", self.book, "--cast", "--neutral-confirmed", "--by", "owner",
+                   "--date", "2026-12-20")
         self.assertEqual(done.returncode, 0, done.stderr)
         self.assertIn("lev: no expression sheet (a character card 'lev-expressions')",
                       json.loads(done.stdout)["warnings"])
@@ -427,7 +428,8 @@ class EmotionTests(unittest.TestCase):
         report = self.audit(self.root, self.project)
         self.assertIn("S01: scenes/S01/spec-v01.md gives lev no 'Emotion:' line in Must show", report["warnings"])
         self.assertIn("S02: lev has an emotion but no body language", report["warnings"])
-        self.assertIn("S03: Must not show does not rule out the default sheet expression", report["warnings"])
+        self.assertIn("S03: Must not show does not rule out the default sheet expression of lev (one bullet "
+                      "naming lev and the default or turnaround face)", report["warnings"])
         self.assertEqual(report["missing_specs"], ["S04", "S05"])
 
 

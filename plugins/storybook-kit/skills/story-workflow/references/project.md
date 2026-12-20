@@ -16,8 +16,9 @@ Use these paths relative to the story directory. If an existing project already 
 | `references/index.md` | References and candidates with IDs, source, role, subject or state, file version or stable URL, and current selection. Save usable local references here. |
 | `artbook/v01.md` | Visual direction, linked studies and images, subject states, and scene-to-reference mapping. |
 | `scenes/S01/attempts/v01/` | Composed `prompt.md`, `checks.json` and `style.json` for one composition. |
-| `renders/plan.json`, `renders/<job>/attempts/v01.json` | Render jobs and one receipt per generator call with inputs, status and stored result. |
-| `review.md` | Selected frames, candidates awaiting acceptance, open issues, and scenes to recheck. |
+| `renders/plan.json`, `renders/<job>/attempts/v01.json` | Render jobs and one receipt per generator call with inputs, status, stored result and the `generator_session`. |
+| `renders/<job>/attempts/v01.review.json` | The [fresh-eyes review record](#review-records) of that attempt's image. |
+| `review.md` | A human summary: selected frames, candidates awaiting acceptance, open issues, and scenes to recheck. No script reads it; verdicts go in the review records. |
 
 ## Library discovery
 
@@ -105,6 +106,12 @@ edit in Studio. Illustration stages start only with a current approval of the
 primary text; `audit_project.py` reports the `approval` section and fails on a
 stale or malformed approval, or on a missing one with `--require-approval`.
 
+The optional top-level `cast_approval` (`approval.py record --cast
+--neutral-confirmed`) holds `board`, `items` (the SHA-256 of every character card and
+the line-up), `approved_by`, `approved_on`, `note` and `neutral_faces_confirmed`:
+`true` once the owner confirmed that the turnaround faces are neutral. An approval
+without it is `unconfirmed` and does not pass `approval.py check --cast`.
+
 `approval.py record` also appends every decision to the optional top-level
 `approval_history` list, which keeps earlier approvals that the fields above replace:
 `{"kind": "manuscript" | "cast", "language", "manuscript", "text_sha256", "board",
@@ -113,6 +120,56 @@ recorded). Render receipts record `approved_text_sha256`, the approval in force 
 the call, so the [retrospective](../../story-retro/SKILL.md) can tell a call made
 before the approval from one made after it on the same day. Books without the history
 stay valid.
+
+## Review records
+
+Every image that is selected for a scene has a review record next to its receipt:
+`renders/<job>/attempts/vNN.review.json` (for a selection without a receipt, next to
+the image: `<image without suffix>.review.json`). A fresh-eyes reviewer, an agent
+session other than the one that generated the image, writes it with
+[review_record.py](../../story-review/scripts/review_record.py) `start` (the blind
+description) and `compare` (the plan and the checks); `review_record.py check` and the
+audit's `review` and `faces` sections (`--require-review`, `--release`) verify it.
+
+```json
+{
+  "schema_version": 1,
+  "scene": "S04",
+  "receipt": "renders/s04/attempts/v03.json",
+  "image": "assets/images/<sha256>.png",
+  "image_sha256": "<SHA-256 of the reviewed image>",
+  "reviewer": {"agent": "claude-code", "session": "<reviewer session>", "role": "fresh-eyes"},
+  "generator_session": "<from the receipt>",
+  "stage": "compared",
+  "faces": [
+    {"character": "papa", "planned": "puzzled",
+     "observed": {"brows": "one raised", "gaze": "sideways", "mouth": "pursed o", "tilt": "left"},
+     "matches_plan": false, "same_as": ["S03"], "note": "the face of S03 again"}
+  ],
+  "hands": [
+    {"character": "kid", "visible": 2, "fingers": [5, 5], "left_right_clear": false,
+     "palm_side_consistent": true, "mirrored_copy": true, "verdict": "fail", "note": "two copies of one hand"}
+  ],
+  "checks": [{"check": "<a line of checks.json>", "verdict": "pass", "observation": "..."}],
+  "verdict": "fail",
+  "overrides": [{"check": "hands:kid", "by": "owner", "note": "what the owner said"}]
+}
+```
+
+| Field | Contents |
+| --- | --- |
+| `receipt`, `image`, `image_sha256` | The attempt and the exact image bytes that were reviewed; a record for other bytes than the selected image fails. |
+| `reviewer` | `agent`, `session` and `role` `fresh-eyes`. The session must differ from the generator's. |
+| `generator_session` | Copied from the receipt (`generate.py` / `record_attempt.py --session` or `$STORYBOOK_SESSION`). When the receipt has none, the record must state it; an unknown generator session fails. |
+| `faces` | One entry per character visible in the scene (character register): `observed` brows, gaze, mouth and tilt written before the plan was read; `planned`; `matches_plan` true or false; `same_as` the scenes where the reviewer saw the same face. A back view has `"face_visible": false` and a note. |
+| `hands` | One entry per character whose hands the spec puts to work (`checks.json` `people[].hands`), more for any other visible hand: `visible` (count), `fingers` per hand, `left_right_clear`, `palm_side_consistent`, `mirrored_copy`, optional `on_correct_arm`, `verdict`. Any finger count other than five, a mirrored copy, an unclear left/right or a wrong palm side fails, whatever the verdict says. |
+| `checks` | A verdict (`pass`, `fail`, `cannot_check`) and an observation for every line of the attempt's `checks.json` (`must_show`, `hands`, `continuity`, `must_not_show`). |
+| `verdict` | `pass` or `fail` for the image. |
+| `overrides` | Only the owner overrides: `by` is `"owner"`, `note` says what they said, `check` names a check line, `faces:<character>`, `faces:<character>:repeat`, `hands:<character>` or `verdict`. |
+
+The `faces` section counts each character's observed (brows, gaze, mouth) across
+the reviewed scenes and fails when one face is in more than three scenes, or in three
+or more that make up over 30% of the character's scenes.
 
 ## Translations
 

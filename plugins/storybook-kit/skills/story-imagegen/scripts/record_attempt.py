@@ -18,7 +18,9 @@ A host call has a begin and a finish that share one receipt:
 Without --receipt, --image and --failed open and resolve a new receipt in one step
 (the 0.10 behaviour), and --reconciled resolves every unresolved receipt of the job.
 --show prints the prompt and the inputs without opening a receipt. --candidate names
-one of several candidates of the same job.
+one of several candidates of the same job. --session (or $STORYBOOK_SESSION) records
+the agent session that generated the image as `generator_session`; the fresh-eyes
+review must come from another session.
 """
 
 import sys
@@ -36,7 +38,7 @@ import json
 import re
 from pathlib import Path
 
-from attempts import UNRESOLVED, find_job, finish, now, open_receipt, plan, project_path, snapshot, write
+from attempts import UNRESOLVED, find_job, finish, now, open_receipt, plan, project_path, session_id, snapshot, write
 
 RECEIPT_NAME = re.compile(r"v[0-9]+")
 
@@ -78,7 +80,7 @@ def begin(root, args, job):
     if entry["status"] == "reuse" and not args.new_candidate:
         raise ValueError(f"{job['id']} already has a result for the same inputs ({entry['result']['path']}); "
                          "select it, or pass --new-candidate to ask for another image")
-    path, receipt = open_receipt(root, job, args.backend)
+    path, receipt = open_receipt(root, job, args.backend, session=session_id(args.session))
     receipt["status"] = "requested"
     receipt["requested_at"] = now()
     write(path, receipt)
@@ -129,6 +131,9 @@ def main():
     )
     parser.add_argument("--request-id")
     parser.add_argument("--receipt", help="finish this receipt (from --begin), for example v03")
+    parser.add_argument("--session",
+                        help="the agent session that generated the image (default: $STORYBOOK_SESSION); "
+                             "recorded as generator_session")
     parser.add_argument("--not-sent", nargs="+", default=[], metavar="INPUT_ID",
                         help="planned inputs (by id) the tool could not attach; the result is then "
                              "not reused as if it had them")
@@ -183,9 +188,14 @@ def main():
                 warnings.append("inputs changed between --begin and the result: " + ", ".join(changed)
                                 + "; the receipt keeps the inputs sent at the begin")
         else:
-            path, receipt = open_receipt(root, job, args.backend)
+            path, receipt = open_receipt(root, job, args.backend, session=session_id(args.session))
             receipt["status"] = "requested"
             write(path, receipt)
+        session = session_id(args.session)
+        if session and not receipt.get("generator_session"):
+            receipt["generator_session"] = session
+        elif session and receipt["generator_session"] != session:
+            warnings.append(f"the receipt was begun by session {receipt['generator_session']}; it is kept")
         if args.not_sent:
             receipt["inputs_not_sent"] = sorted(args.not_sent)
             warnings.append("not sent: " + ", ".join(sorted(args.not_sent))

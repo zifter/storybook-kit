@@ -7,6 +7,75 @@ output field is a major release. Each release is tagged `vX.Y.Z`.
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-20
+
+A book with the same face repeated across scenes, or with mirrored or wrong hands, can
+no longer pass the Kit's gates. Every check of a drawn image used to be an instruction
+to the agent that drew it; the gates only read spec text and file hashes. This release
+adds a per-image review record written by another session, puts faces, hands, emotions
+and that review in `--release`, keeps the turnaround sheet's face out of the scenes,
+and teaches the retrospective to notice a complaint that comes back.
+
+### Added
+
+- `story-review/scripts/review_record.py`: the fresh-eyes review record
+  `renders/<job>/attempts/vNN.review.json` (format in `project.md`, Review records).
+  `start` writes the blind record (faces and hands to describe, no plan), `compare`
+  adds the planned emotions and every line of `checks.json` once the blind pass is
+  done, `check` verifies every selected scene image.
+- `audit_project.py --require-review` and the `review` and `faces` sections: they fail
+  when a selected scene image has no review record, the record names other image bytes,
+  the reviewer session equals the generator session (or the generator session is
+  unknown), a visible character has no `faces` entry, a hands entry shows a defect
+  (finger count, mirrored copy, unclear left/right, palm side), a check has no verdict,
+  or a `fail`, a face that misses the plan or a reviewer-named repeated face has no
+  owner override; and when one character's observed brows, gaze and mouth repeat in
+  more than three scenes (or three or more over 30% of their scenes).
+- Receipts record `generator_session` (`generate.py` and `record_attempt.py`
+  `--session`, or `$STORYBOOK_SESSION`).
+- `compose_prompt.py` attaches each visible character's expression sheet
+  (`<character>-expressions`, input role `expressions`) with "use only the row
+  labelled `<emotion>`", tells the generator to match the turnaround sheet's face
+  shape, hair, proportions and clothing but not its expression or head tilt, moves the
+  `Emotion:` lines into a `FACES AND BODY` block after the characters, and adds a
+  distinct-left-and-right-hands line and a `hands` check for every character whose
+  hands the spec puts to work (English and Russian verbs). `checks.json` gains `hands`
+  and `people` (character, emotion, hands).
+- `approval.py record --cast --neutral-confirmed`: the owner's confirmation that the
+  turnaround faces are neutral, stored as `neutral_faces_confirmed`; `study_job.py
+  --kind character` asks for a neutral face in the sheet's prompt.
+- Expression families (`story-write/references/expression-families.json`): the
+  audit's `emotions` section counts puzzled, curious, thinking and wondering as one face.
+- `retro.py timeline` signals `comment_themes` (owner comments about faces or hands)
+  and `recurring_complaint` (one theme on two or more dates); the retro format gains
+  "Same face returns after a fix pass" and "Hands drawn wrong or mirrored".
+- A synthetic fixture `tests/fixtures/same-face-book` (placeholder images, no real
+  people) that the v0.11.0 audit passes and v0.12.0 fails, with its control variant.
+
+### Changed
+
+- **`audit_project.py --release` and `build_edition.py --release` now include
+  `--require-emotions` and `--require-review`.** A book without passing review records
+  for its selected illustrations no longer passes the release check; review the images
+  (`story-review`, Fresh-eyes review) before the next release build.
+- **`approval.py record --cast` needs `--neutral-confirmed`,** and a cast approval
+  recorded without it is `unconfirmed`: `approval.py check --cast` exits 1 until the
+  owner confirms the neutral faces and the cast is recorded again.
+- The `emotions` section: a Must not show bullet must name the character and its
+  default or turnaround face (any sentence with "expression" no longer counts); one
+  expression family may fill at most 40% of a character's scene emotions (half of the
+  book's), and at most three of a character's scenes in a row.
+- `story-review`: verdicts go in the review record, `review.md` is only a summary; a
+  new Fresh-eyes review section with the blind-first procedure and the faces and hands
+  checklist. `story-artbook`: neutral turnaround faces and the owner's confirmation.
+  `release.md` lists emotions and review.
+
+### Unchanged
+
+- Books without review records, `generator_session` or `neutral_faces_confirmed` stay
+  valid manifests (`schema_version` 1); the default audit only warns about them. Only
+  `--release`, `--require-review` and `approval.py check --cast` are stricter.
+
 ## [0.11.0] - 2026-12-20
 
 The deferred findings of the v0.8.0 skills audit (the illustration chain, the release

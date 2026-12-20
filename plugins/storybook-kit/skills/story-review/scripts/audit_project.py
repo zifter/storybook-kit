@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Audit a book's character links, interaction evidence, catalog fields, translations, manuscript approval, character emotions in the scene specs, and exact image copies.
+"""Audit a book's character links, interaction evidence, catalog fields, translations, manuscript approval, character emotions in the scene specs, the fresh-eyes review of every selected image, and exact image copies.
 
 --release is the one release check that every stage uses before a deliverable is
-built: current approvals in every language, the catalog, scenes aligned in every
-language, a verified illustration for every scene, current built editions and a book
-folder that Studio and the website can read."""
+built: current approvals in every language, the catalog, the scene emotions, a passing
+fresh-eyes review record of every selected image with no face repeated across scenes,
+scenes aligned in every language, a verified illustration for every scene, current
+built editions and a book folder that Studio and the website can read."""
 
 import sys
 
@@ -26,10 +27,12 @@ from pathlib import Path
 
 from edition_assets import image_problem, scene_assets
 from project_files import LANGUAGE, project_path, read_project, scene_ids
+import review_record
 
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "story-render/scripts"))
 import board_schema
+import expressions
 import world_state
 
 sys.path.insert(0, str(SKILLS / "story-approve/scripts"))
@@ -527,12 +530,13 @@ def audit_world(root, project):
 SPEC_VERSION = re.compile(r"^spec-v([0-9]+)\.md$")
 SPEC_SECTION = re.compile(r"^## +(.+?)\s*$", re.MULTILINE)
 # "- Emotion: Lev — proud; chin up, fists on hips" in a spec's ## Must show.
-EMOTION = re.compile(
-    r"^(?:emotion|эмоция)\s*:\s*(?P<who>[^—–:;]+?)\s*[—–:]\s*(?P<emotion>[^;]+?)\s*(?:;\s*(?P<body>.+))?$",
-    re.IGNORECASE,
-)
-REPEATED_SHARE = 0.5
+EMOTION = expressions.EMOTION
+# One expression family may fill at most 40% of a character's scene emotions (half of
+# the book's) across four scenes or more, and at most three scenes in a row.
+REPEATED_SHARE = 0.4
+BOOK_SHARE = 0.5
 REPEATED_MINIMUM = 4
+REPEATED_RUN = 3
 
 
 def latest_spec(root, scene):
@@ -556,14 +560,12 @@ def audit_emotions(root, project, required=False):
     if "characters" not in paths:
         return {"status": "missing_register"}
     register = artifact(root, paths, "characters")
-    names = {}
-    for character in register.get("characters", []):
-        if isinstance(character, dict) and character.get("id"):
-            for name in [character["id"], character.get("name")] + list(character.get("aliases") or []):
-                if isinstance(name, str) and name.strip():
-                    names[name.strip().lower()] = character["id"]
+    names = expressions.character_names(register)
     scenes, issues, missing_specs = {}, [], []
-    for scene, entry in sorted((register.get("scenes") or {}).items()):
+    known = register.get("scenes") or {}
+    order = [s for s in project.get("scene_order") or [] if s in known] or sorted(known)
+    for scene in order:
+        entry = known[scene]
         visible = sorted({v.get("character") for v in entry.get("visible", []) if isinstance(v, dict)} - {None})
         if not visible:
             continue
@@ -572,12 +574,10 @@ def audit_emotions(root, project, required=False):
             missing_specs.append(scene)
             continue
         text = spec.read_text(encoding="utf-8")
-        found = {}
-        for bullet in spec_bullets(text, "must show"):
-            match = EMOTION.match(bullet)
-            if match:
-                who = names.get(match["who"].strip().lower(), match["who"].strip())
-                found[who] = {"emotion": match["emotion"].strip().lower(), "body": (match["body"] or "").strip()}
+        found = {
+            who: {"emotion": value["emotion"], "body": value["body"]}
+            for who, value in expressions.emotion_lines(spec_bullets(text, "must show"), names).items()
+        }
         scenes[scene] = found
         relative = spec.relative_to(root).as_posix()
         for character in visible:
@@ -585,22 +585,42 @@ def audit_emotions(root, project, required=False):
                 issues.append(f"{scene}: {relative} gives {character} no 'Emotion:' line in Must show")
             elif not found[character]["body"]:
                 issues.append(f"{scene}: {character} has an emotion but no body language")
-        avoid = " ".join(spec_bullets(text, "must not show")).lower()
-        if found and "expression" not in avoid and "выражени" not in avoid:
-            issues.append(f"{scene}: Must not show does not rule out the default sheet expression")
+        avoid = spec_bullets(text, "must not show")
+        for character in visible:
+            if character in found and not expressions.rules_out_default(avoid, character, names):
+                issues.append(f"{scene}: Must not show does not rule out the default sheet expression of "
+                              f"{character} (one bullet naming {character} and the default or turnaround face)")
     repeated = []
     per_character = defaultdict(list)
     for scene, found in scenes.items():
         for character, value in found.items():
-            per_character[character].append(value["emotion"])
-    every = [emotion for values in per_character.values() for emotion in values]
+            per_character[character].append((scene, value["emotion"]))
+    every = [item for values in per_character.values() for item in values]
     for who, values in sorted(per_character.items()) + [("the book", every)]:
-        if len(values) >= REPEATED_MINIMUM:
-            emotion, count = max(((e, values.count(e)) for e in set(values)), key=lambda item: (item[1], item[0]))
-            if count / len(values) > REPEATED_SHARE:
-                repeated.append(f"{who}: '{emotion}' in {count} of {len(values)} scene emotions; vary the "
-                                "expression with the text")
-    warnings = issues + repeated
+        if len(values) < REPEATED_MINIMUM:
+            continue
+        groups = defaultdict(list)
+        for scene, emotion in values:
+            groups[expressions.family(emotion)].append(emotion)
+        name, labels = max(groups.items(), key=lambda item: (len(item[1]), item[0]))
+        share = BOOK_SHARE if who == "the book" else REPEATED_SHARE
+        if len(labels) / len(values) > share:
+            what = (f"'{labels[0]}'" if len(set(labels)) == 1
+                    else f"one face '{name}' ({', '.join(sorted(set(labels)))})")
+            repeated.append(f"{who}: {what} in {len(labels)} of {len(values)} scene emotions; vary the "
+                            "expression with the text")
+        if who == "the book":
+            continue
+        run = []
+        for scene, emotion in values + [(None, None)]:
+            if run and (emotion is None or expressions.family(emotion) != expressions.family(run[-1][1])):
+                if len(run) > REPEATED_RUN:
+                    repeated.append(f"{who}: one face '{expressions.family(run[0][1])}' in {len(run)} scenes "
+                                    f"in a row ({run[0][0]}-{run[-1][0]}); vary the expression with the text")
+                run = []
+            if emotion is not None:
+                run.append((scene, emotion))
+    warnings = issues + list(dict.fromkeys(repeated))
     return {
         "status": "checked",
         "scenes": scenes,
@@ -615,7 +635,7 @@ def report_problems(report, require_references=False):
     graph = report["graph"]
     problems = [
         (section, problem)
-        for section in ("graph", "world", "catalog", "translations", "approval", "emotions")
+        for section in ("graph", "world", "catalog", "translations", "approval", "emotions", "review", "faces")
         for problem in report[section].get("problems", [])
     ]
     if require_references:
@@ -694,13 +714,16 @@ def audit_release(root, project):
 def release_check(root):
     """Every reason the book is not ready to release, as (section, message) pairs."""
     project = read_project(root)
+    review, faces = review_record.audit(root, project, True)
     report = {
         "graph": {"problems": []},
         "world": {"problems": []},
         "catalog": audit_catalog(root, project, True),
         "translations": audit_translations(root, project, True),
         "approval": approval.audit(root, project, True),
-        "emotions": {"problems": []},
+        "emotions": audit_emotions(root, project, True),
+        "review": review,
+        "faces": faces,
     }
     problems = report_problems(report)
     problems += [("release", p) for p in audit_release(root, project)["problems"]]
@@ -745,10 +768,18 @@ def main():
         "language and the book does not repeat one expression in most scenes",
     )
     parser.add_argument(
+        "--require-review",
+        action="store_true",
+        help="fail unless every selected scene image has a passing fresh-eyes review record "
+        "(vNN.review.json) from another session than the generator's, and no character shows "
+        "the same observed face across scenes",
+    )
+    parser.add_argument(
         "--release",
         action="store_true",
-        help="the release check: --require-approval and --require-catalog, plus a verified "
-        "illustration for every scene, current editions and a folder named by the project ID",
+        help="the release check: --require-approval, --require-catalog, --require-emotions and "
+        "--require-review, plus a verified illustration for every scene, current editions and a "
+        "folder named by the project ID",
     )
     output = parser.add_mutually_exclusive_group()
     output.add_argument(
@@ -769,6 +800,7 @@ def main():
     args = parser.parse_args()
     if args.release:
         args.require_approval = args.require_catalog = True
+        args.require_emotions = args.require_review = True
     root = args.project.resolve()
     try:
         project = read_project(root)
@@ -784,6 +816,7 @@ def main():
             "images": audit_images(root),
             "compatibility": audit_compatibility(root, project),
         }
+        report["review"], report["faces"] = review_record.audit(root, project, args.require_review)
         if args.release:
             report["release"] = audit_release(root, project)
     except (OSError, ValueError, KeyError, TypeError) as error:

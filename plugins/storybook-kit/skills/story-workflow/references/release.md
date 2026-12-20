@@ -12,12 +12,21 @@ for a website, a book handed to the owner), whichever stage or tool asks for it:
 python3 <skill-dir>/../story-review/scripts/audit_project.py library/<book-id> --release --quiet
 ```
 
-`--release` is `--require-approval` and `--require-catalog` plus:
+`--release` is `--require-approval`, `--require-catalog`, `--require-emotions` and
+`--require-review` plus:
 
 - **Approvals:** every text the brief asks for is approved and unchanged, with a
   current passing self-check (a supplied primary text is exempt from the check).
 - **Languages:** the book names its primary language, equal to the brief's first
   language; every translation has the primary's scenes in the same order.
+- **Emotions:** every visible character in every scene spec has an `Emotion:` line
+  with body language and a Must not show bullet that rules out its default face, and
+  no character repeats one expression family (the `emotions` section).
+- **Review:** every selected scene image has a passing
+  [fresh-eyes review record](project.md#review-records) for its exact bytes, from
+  another session than the generator's, with every visible character's face and the
+  hands described, and no character shows the same observed face across scenes (the
+  `review` and `faces` sections).
 - **Assets:** every scene in reading order has a selected illustration that is a
   readable PNG, JPEG or WebP, and a selection that names a receipt matches that
   receipt's succeeded result by SHA-256. Selections without a receipt are listed as
@@ -30,9 +39,11 @@ python3 <skill-dir>/../story-review/scripts/audit_project.py library/<book-id> -
   `artifacts.contact_sheet` is the HTML gallery, not a JPEG batch sheet.
 
 Stop on any problem and fix it in the stage that owns it: approvals in
-[story-approve](../../story-approve/SKILL.md), selections in Studio or
+[story-approve](../../story-approve/SKILL.md), emotions in the scene specs
+([story-write](../../story-write/SKILL.md)), selections and review records in Studio or
 [story-review](../../story-review/SKILL.md), images in
-[story-imagegen](../../story-imagegen/SKILL.md).
+[story-imagegen](../../story-imagegen/SKILL.md). A catalog that publishes books (such
+as Libra) runs the same check: `audit_project.py <book> --release --quiet`.
 
 ## 2. Build
 

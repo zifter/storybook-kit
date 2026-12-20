@@ -1,0 +1,36 @@
+{
+  "scene": "S02",
+  "spec": "scenes/S02/spec-v01.md",
+  "anchor": "Kid lifted the paper lantern high.",
+  "time": null,
+  "must_show": [
+    "Emotion: Papa — proud; chin up, smiling at Kid",
+    "Emotion: Kid — happy; grinning up at the lantern",
+    "Kid lifts a paper lantern",
+    "Papa (papa/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec",
+    "Kid (kid/default) matches the reference's identity (face shape, hair, clothes), with the expression from the spec"
+  ],
+  "hands": [
+    "Kid's hands: five fingers each, left/right and palm side consistent with the action, no mirrored copies"
+  ],
+  "people": [
+    {
+      "character": "papa",
+      "name": "Papa",
+      "emotion": "proud",
+      "hands": false
+    },
+    {
+      "character": "kid",
+      "name": "Kid",
+      "emotion": "happy",
+      "hands": true
+    }
+  ],
+  "continuity": [],
+  "must_not_show": [
+    "Papa with the default face of the turnaround sheet; any expression other than proud",
+    "Kid with the default face of the turnaround sheet; any expression other than happy",
+    "Characters other than those listed."
+  ]
+}

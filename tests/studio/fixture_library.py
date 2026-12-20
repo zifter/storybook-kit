@@ -420,6 +420,7 @@ def make_book(root: Path) -> Path:
         },
         "approved_by": "owner",
         "approved_on": "2026-12-04",
+        "neutral_faces_confirmed": True,
     }
     write(book / "project.json", project)
     return book

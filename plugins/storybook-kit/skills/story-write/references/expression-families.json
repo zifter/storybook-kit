@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "description": "Emotion labels that draw the same face, as word stems (English, then Russian). The audit's emotions section counts repetition per family, so 'puzzled', 'curious' and 'thinking' are one face. A label with no matching stem is its own family.",
+  "families": {
+    "thinking": ["puzzl", "curio", "think", "wonder", "ponder", "confus", "quizzic", "perplex", "studious", "озадач", "любопыт", "задумч", "размышл", "недоум", "озабоченно-задумч"],
+    "worried": ["worr", "anxi", "nervous", "uneas", "concern", "apprehens", "тревож", "волну", "беспоко", "встревож", "озабоч"],
+    "frown": ["angr", "cross", "frown", "determin", "grump", "annoy", "furious", "stubborn", "серд", "злой", "злит", "хмур", "решител", "недовол", "раздраж", "упрям"],
+    "happy": ["happ", "joy", "glad", "cheer", "delight", "smil", "grin", "радост", "рад", "счаст", "весел", "довол", "улыб"],
+    "surprised": ["surpris", "amaz", "astonish", "shock", "startl", "awe", "wonderstruck", "удивл", "изумл", "поражён", "ошелом"],
+    "scared": ["scar", "afraid", "fright", "fear", "terrif", "испуг", "страх", "боязл", "напуг"],
+    "sad": ["sad", "unhapp", "gloom", "upset", "disappoint", "tearful", "груст", "печал", "расстро", "огорч"],
+    "tired": ["tired", "sleep", "drows", "exhaust", "weary", "yawn", "устал", "сонн", "утомл", "засып"],
+    "proud": ["proud", "triumph", "горд", "торжеств"],
+    "calm": ["calm", "relax", "peace", "content", "serene", "neutral", "спокой", "умиротвор", "безмятеж"],
+    "excited": ["excit", "eager", "thrill", "enthus", "возбужд", "воодушев", "азарт", "нетерпел"]
+  }
+}

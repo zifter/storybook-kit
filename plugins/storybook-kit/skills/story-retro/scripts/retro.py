@@ -56,6 +56,14 @@ SKILLS = Path(__file__).resolve().parents[2]
 AUDIT = SKILLS / "story-review/scripts/audit_project.py"
 AUDIT_VERDICT = re.compile(r"^audit (passed|failed)")
 WORD = re.compile(r"[^\W\d_]{4,}")
+# Owner comment themes: a theme on two or more dates is a complaint that came back.
+THEMES = {
+    "faces": re.compile(
+        r"\b(?:face|faces|facial|expression|grimace|same face|eyebrow|лиц|выражени|гримас|мимик|одинаков|бров)",
+        re.IGNORECASE,
+    ),
+    "hands": re.compile(r"\b(?:hand|finger|palm|thumb|рук|руч|пальц|ладон)", re.IGNORECASE),
+}
 
 # Families of versioned working files: manifest key -> default location.
 FAMILIES = {
@@ -560,6 +568,22 @@ def collect_signals(versions, boards, reviews, comments, jobs, audit, siblings, 
         signals.append(signal(stage, "comments", count,
                               sorted({c["source"] for c in comments if c["stage"] == stage}),
                               f"{count} owner comment(s) on this stage"))
+    themed = defaultdict(list)
+    for comment in comments:
+        for theme, pattern in THEMES.items():
+            if pattern.search(comment.get("text") or ""):
+                themed[theme].append(comment)
+    for theme, found in sorted(themed.items()):
+        sources = sorted({c["source"] for c in found})
+        signals.append(signal("characters", "comment_themes", len(found), sources,
+                              f"{len(found)} owner comment(s) about {theme}"))
+        dates = sorted({c["created_at"][:10] for c in found if isinstance(c.get("created_at"), str)})
+        if len(dates) > 1:
+            signals.append(
+                signal("characters", "recurring_complaint", len(dates), sources,
+                       f"owner comments about {theme} on {len(dates)} dates ({', '.join(dates)}): the "
+                       "complaint came back after a fix; look for the mechanism, not the symptom")
+            )
     if audit.get("ran") and not audit.get("passed"):
         signals.append(signal("audit", "audit_problems", len(audit.get("problems", [])),
                               ["project.json"], "the audit does not pass now"))

@@ -35,3 +35,12 @@ nested call is refused, fall back to one image at a time in this session.
 - Ask for one image per call. Requests for "a sheet of variants" mix styles.
 - A soft vignette or white border in the prompt is often ignored; do not rely on
   the generator for layout margins.
+
+## Session and review
+
+Pass `--session <this session's ID>` (or set `STORYBOOK_SESSION`) on every
+`record_attempt.py` and `generate.py` call, so each receipt names the generating
+session. The [fresh-eyes review](../../story-review/SKILL.md#fresh-eyes-review) of the
+images runs in a new Codex session (or another agent) that gets only the image, the
+spec's Anchor and `Emotion:` lines, the expression sheet and `checks.json`, never the
+prompt, and writes the record with its own `--session`.
