@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Audit a book's character links, interaction evidence, catalog fields, translations, and exact image copies."""
+"""Audit a book's character links, interaction evidence, catalog fields, translations, manuscript approval, and exact image copies."""
 
 import argparse
 import base64
@@ -15,6 +15,9 @@ from project_files import LANGUAGE, project_path, read_project, scene_ids
 SKILLS = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(SKILLS / "story-render/scripts"))
 import world_state
+
+sys.path.insert(0, str(SKILLS / "story-approve/scripts"))
+import approval
 
 GENRES = SKILLS / "story-workflow/references/genres.json"
 CATALOG_FIELDS = ("genre", "age", "language", "summary")
@@ -458,7 +461,7 @@ def report_problems(report, require_references=False):
     graph = report["graph"]
     problems = [
         (section, problem)
-        for section in ("graph", "world", "catalog", "translations")
+        for section in ("graph", "world", "catalog", "translations", "approval")
         for problem in report[section].get("problems", [])
     ]
     if require_references:
@@ -501,6 +504,12 @@ def main():
         help="fail unless genre, age, language, summary and a raster cover are present "
         "and every translation has a summary",
     )
+    parser.add_argument(
+        "--require-approval",
+        action="store_true",
+        help="fail unless the manuscript and every translation are approved and unchanged "
+        "since (manuscript_approval in project.json)",
+    )
     output = parser.add_mutually_exclusive_group()
     output.add_argument(
         "--json",
@@ -528,6 +537,7 @@ def main():
             "world": audit_world(root, project),
             "catalog": audit_catalog(root, project, args.require_catalog),
             "translations": audit_translations(root, project, args.require_catalog),
+            "approval": approval.audit(root, project, args.require_approval),
             "images": audit_images(root),
         }
     except (OSError, ValueError, KeyError, TypeError) as error:

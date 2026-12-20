@@ -1,0 +1,20 @@
+{
+  "manuscript": "manuscript/v02.md",
+  "verdicts": {
+    "R01": {"pass": true, "note": "adventure hike on the real trail with a calm bedtime ending, as in brief/v02.md"},
+    "R04": {"pass": true, "note": "everyday words; juniper and thyme are shown in the picture"},
+    "R05": {"pass": true, "note": "S01: 'I want to reach the very top ... see the whole bay'"},
+    "R06": {"pass": true, "note": "S03 the fork; S04 Glim is tired and hot"},
+    "R07": {"pass": true, "note": "Lev chooses the path (S03), helps Glim (S04), climbs himself (S05); Dad only lets him lead"},
+    "R08": {"pass": true, "note": "start S01, stages S02-S03, turn S04, arrival S05, way home S06"},
+    "R09": {"pass": true, "note": "short sentences, sound words (Glim-glim), page-turn question in S03"},
+    "R12": {"pass": true, "note": "the fork is solved in one page; the lizard runs away; Dad is always there"},
+    "R13": {"pass": true, "note": "no antagonist; tiredness is solved with water and shade"},
+    "R14": {"pass": true, "note": "S06 slows down: golden light, feet in the water, Glim glows softly, a whisper"},
+    "R15": {"pass": true, "note": "original characters and text"},
+    "R16": {"pass": true, "note": "Glim replaces the requested Pokémon: own name, glowing tail, call 'Glim-glim'; recorded in the brief"},
+    "R18": {"pass": true, "note": "fig tree pool, juniper, thyme, red path, sign, tower ruins and oak, bay from references/setting-v01.md"},
+    "R20": {"pass": true, "note": "each scene has one action, listed in the outline"},
+    "R22": {"pass": true, "note": "Dad present S01-S03 and implied after; Glim in the pocket at start and end"}
+  }
+}

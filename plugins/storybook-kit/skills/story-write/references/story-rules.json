@@ -1,0 +1,28 @@
+{
+  "schema_version": 1,
+  "rules": [
+    {"id": "R01", "key": "brief-match", "title": "Matches the confirmed brief: plot type, genre, setting, tone, reader and occasion", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R02", "key": "length", "title": "Word count within the target range for the language", "check": "auto", "severity": "must", "applies": "always"},
+    {"id": "R03", "key": "sentence-length", "title": "Average and longest sentences within the age band", "check": "auto", "severity": "must", "applies": "always"},
+    {"id": "R04", "key": "vocabulary", "title": "Vocabulary a child of the age knows; each new word explained by the picture or context", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R05", "key": "desire", "title": "The child hero wants something concrete, shown in the first scenes", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R06", "key": "obstacle", "title": "A real obstacle stands between the hero and the goal", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R07", "key": "active-hero", "title": "The hero makes at least two active choices and solves the main problem, not an adult", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R08", "key": "progress-beats", "title": "Journey or quest structure: setting off, two or more visible stages, a turn, arrival and return or ending", "check": "judged", "severity": "must", "applies": "journey"},
+    {"id": "R09", "key": "read-aloud", "title": "Read-aloud rhythm: varied sentences, sound words, page-turn hooks", "check": "judged", "severity": "should", "applies": "always"},
+    {"id": "R10", "key": "dialogue", "title": "At least one line of dialogue", "check": "auto", "severity": "should", "applies": "always"},
+    {"id": "R11", "key": "repetition", "title": "A repeated phrase or refrain (4+ words, 3+ times, in 2+ scenes)", "check": "auto", "severity": "should", "applies": "always"},
+    {"id": "R12", "key": "safety", "title": "No real fear for the age: danger is brief, safety is near, no injury, loss, death or cruelty on the page", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R13", "key": "kind-resolution", "title": "Conflicts end kindly: understood, helped or forgiven, not humiliated or punished", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R14", "key": "calm-landing", "title": "Bedtime landing: the last scene slows down and ends safe, warm and quiet", "check": "judged", "severity": "must", "applies": "bedtime"},
+    {"id": "R15", "key": "originality", "title": "Original: no copyrighted characters, plots, names or text, no quotes from modern books, songs or shows", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R16", "key": "franchise", "title": "A requested franchise creature became an original creature with its own name, look and ability, and the owner was told", "check": "judged", "severity": "must", "applies": "franchise"},
+    {"id": "R17", "key": "public-domain", "title": "A retelling follows a public-domain source cited in the brief and uses none of a modern adaptation's inventions", "check": "judged", "severity": "must", "applies": "retelling"},
+    {"id": "R18", "key": "real-setting", "title": "A real place uses the researched setting details and contradicts none of them", "check": "judged", "severity": "must", "applies": "real-place"},
+    {"id": "R19", "key": "scene-headings", "title": "Every scene has a heading with an image description", "check": "auto", "severity": "must", "applies": "always"},
+    {"id": "R20", "key": "visible-action", "title": "Every scene has one visible action a picture can show", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R21", "key": "names", "title": "Names spelled as in the brief, with no look-alike variants", "check": "auto", "severity": "must", "applies": "always"},
+    {"id": "R22", "key": "facts", "title": "Consistent facts: who is present, objects, counts, colours, time of day", "check": "judged", "severity": "must", "applies": "always"},
+    {"id": "R23", "key": "scene-budget", "title": "Every outlined scene is written and within half to one and a half times its word budget", "check": "auto", "severity": "should", "applies": "outline"}
+  ]
+}

@@ -1,22 +1,46 @@
 ---
 name: story-write
-description: Write an illustrated story manuscript or anchor illustration scenes in an existing text. Use for picture books, personal stories, and chapter illustration plans.
+description: Write an illustrated story manuscript or anchor illustration scenes in an existing text. Draft a new story from its brief and outline, self-review it against the story rules with a scored report, and revise. Use for picture books, personal stories, and chapter illustration plans.
 ---
 
 # Write the story
 
-Work in the [project format](../story-workflow/references/project.md). Confirm or infer the reader, language, format, and length from the brief.
+Work in the [project format](../story-workflow/references/project.md). Confirm or infer the reader, language, format, and length from the brief. A new story needs a confirmed [brief](../story-brief/SKILL.md), the [setting research](../story-research/SKILL.md) for a real place and a chosen concept and beat sheet from [planning](../story-plan/SKILL.md); if one is missing, do that stage first.
+
+`<skill-dir>` is the folder that holds this SKILL.md.
+
+## Draft
 
 For a new story, give the protagonist a concrete desire and an obstacle. Make an early attempt change the situation and let the ending follow from a choice or an earlier detail. Read for rhythm and trim narration where an action or an illustration carries the moment.
 
-For a personal memory, find a recognizable detail that affects what happens. Preserve supplied facts in a factual retelling. For a fictional retelling, invent within the freedom the user gave you.
+Follow the beat sheet: one `## S01 | Heading | Image description` section per outlined scene, in its order, close to its word budget. Apply the [story rules](references/story-rules.md) while writing: the brief's plot type and tone, the child hero who chooses and solves, read-aloud rhythm with some dialogue and a refrain, safety and a kind resolution, a calm landing for bedtime, the researched setting, original characters (an original creature for any franchise request), names exactly as in the brief, and the target length.
+
+For a personal memory, find a recognizable detail that affects what happens. Preserve supplied facts in a factual retelling. For a fictional retelling, invent within the freedom the user gave you, from a public-domain source.
 
 For an existing manuscript, preserve its wording and order of reveals unless adaptation was requested. Cite the author and edition when selecting a source. Ask for an excerpt if the specific edition matters and it is unavailable.
 
-Once the manuscript is ready, build the [character register](../story-workflow/references/characters.md) from the current text. Link character mentions to state cards throughout the working manuscript. Record the visible cast and their states for every scene in the register and scene briefs.
+Save each draft as the next `manuscript/vNN.md`; never overwrite a version. Point `artifacts.manuscript` at it.
+
+## Self-review
+
+Before the owner sees a new draft, review it against every rule. Write your verdicts for the judged rules to `checks/manuscript-vNN.review.json` ([format](references/story-rules.md#the-review-file)), each with a note that names the scene, then run:
+
+```sh
+python3 <skill-dir>/scripts/story_check.py report library/<book-id> --write
+```
+
+It measures the automatic rules (word count against the target for the language, estimated read-aloud minutes, sentence length for the age, dialogue, refrain, scene headings, names, scene budgets), adds your verdicts, prints the score and writes `checks/manuscript-vNN.json` and `.md`. It exits 1 while any applicable `must` rule fails or has no verdict. Revise as a new manuscript version and check again until it passes; explain any `should` rule you leave failing. Be strict in the verdicts: a rule you cannot quote evidence for has not passed.
+
+Then go to the [approval gate](../story-approve/SKILL.md). Do not anchor scenes for illustration, find visual references or render before the manuscript is approved.
+
+## Anchor scenes (after approval)
+
+Once the manuscript is approved, build the [character register](../story-workflow/references/characters.md) from the current text. Link character mentions to state cards throughout the working manuscript. Record the visible cast and their states for every scene in the register and scene briefs.
 
 In the same pass, build the [world register](../story-workflow/references/world.md): every place, building, recurring prop and lasting condition whose presence or look changes during the story, with its initial state and the scenes where it changes. Record the time of day of every scene there, including scenes set indoors.
 
 Choose moments where the picture adds something the reader can see. For each scene, record the exact anchor and separate placement, a single visible action, what is already known, and any detail reserved for a later reveal. Check the physical continuity of the action and the page turn. Several scenes can share a paragraph.
 
 Write each `scenes/<S>/spec-vNN.md` with three sections the prompt composer reads: `## Render brief` (the framing and the single visible action, in the generator's language), `## Must show` and `## Must not show` (observable bullets, for example `only the wolf's two yellow eyes are visible in the bushes, not the wolf`). Keep the anchor, placement and reader-language notes above them. Plan the cover as its own scene-like asset with room for the title rather than reusing the first spread. Assign a [stable scene ID](../story-workflow/references/project.md#scene-identity-and-reading-order) once and record order separately from the ID.
+
+Linking character mentions keeps the approval: it covers the read-aloud words, not links, comments or line wrapping. Any change to the words themselves needs a [new approval](../story-approve/SKILL.md#after-approval).

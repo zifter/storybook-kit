@@ -30,7 +30,7 @@ or in one step on Claude Code 2.1.275 or later:
 
 From a shell, the same is `claude plugin marketplace add zifter/storybook-kit` and
 `claude plugin install storybook-kit@storybook-kit` (add `--scope project` to both to
-record them in the project's `.claude/settings.json`). Restart the session; the nine
+record them in the project's `.claude/settings.json`). Restart the session; the fourteen
 `story-*` skills appear under the `storybook-kit` plugin.
 
 For local development, add the checkout instead of the GitHub source:
@@ -47,12 +47,19 @@ directory.
 
 > Use Storybook Kit to write a four-spread picture book for a six-year-old. A tram conductor loses his last ticket on a rainy night. Draft the story and scene specs first. Then show me two visual treatments of the same scene before illustrating the book.
 
+The Kit first asks what it does not know yet (who reads it and when, how long, the plot type, the languages, the style source), proposes two or three concepts, writes and self-checks the text, and shows it to you for approval before any picture is made. See [Write the story](#write-the-story).
+
 You can also start with an existing chapter and ask for illustration placements while preserving its wording. Each skill can run independently.
 
 | Skill | Output |
 | --- | --- |
 | [Story workflow](plugins/storybook-kit/skills/story-workflow/SKILL.md) | Starts or resumes a project at the right stage. |
-| [Write](plugins/storybook-kit/skills/story-write/SKILL.md) | A manuscript and scene briefs anchored to the text. |
+| [Brief](plugins/storybook-kit/skills/story-brief/SKILL.md) | A confirmed brief: reader, occasion, read-aloud time, genre, plot type, places, people, languages, names, style source. |
+| [Research a setting](plugins/storybook-kit/skills/story-research/SKILL.md) | Facts of a real place (terrain, plants, landmarks, light) before writing. |
+| [Plan](plugins/storybook-kit/skills/story-plan/SKILL.md) | Two or three concepts to choose from, then a beat sheet with pages and word budget. |
+| [Write](plugins/storybook-kit/skills/story-write/SKILL.md) | A manuscript self-checked against the story rules with a scored report, and scene briefs anchored to the text. |
+| [Approve](plugins/storybook-kit/skills/story-approve/SKILL.md) | The owner's approval of the full text, recorded in `project.json`; the gate before any illustration. |
+| [Translate](plugins/storybook-kit/skills/story-translate/SKILL.md) | Translations of the same book, checked for scenes, names, rhythm and length. |
 | [Find references](plugins/storybook-kit/skills/story-references/SKILL.md) | A register of visual references, roles, and sources. |
 | [Build an art book](plugins/storybook-kit/skills/story-artbook/SKILL.md) | Character and location studies, a visual direction, and criteria for each scene. |
 | [Render](plugins/storybook-kit/skills/story-render/SKILL.md) | Prompts and render jobs composed from the registers, the spec and the selected style. |
@@ -60,6 +67,56 @@ You can also start with an existing chapter and ask for illustration placements 
 | [Review](plugins/storybook-kit/skills/story-review/SKILL.md) | Checks against the scene brief, selected illustrations, and assembly when requested. |
 | [Storybook Studio](plugins/storybook-kit/skills/story-studio/SKILL.md) | A local web app to read, compare and review every book in a library. |
 | [Retrospective](plugins/storybook-kit/skills/story-retro/SKILL.md) | After a book is finished or abandoned: what went wrong by stage, its cost, and proposed changes to the Kit's skills. |
+
+## Write the story
+
+A new story goes through six stages before any illustration, each recorded in the
+book folder:
+
+1. **Brief** (`brief/vNN.md`): the agent asks every open point (who it is for, name
+   and age; the occasion, such as a bedtime read-aloud; the read-aloud time; genre,
+   setting and plot type; real places and people; companions; tone; things to avoid;
+   languages; names; the style source) and records the answers as a confirmed brief.
+   Unknown points are asked, never assumed. Several languages are one book with
+   translations.
+2. **Research** (`references/setting-vNN.md`): a real trail, city or beach is
+   researched (terrain, plants, landmarks, light) before a line is written.
+3. **Plan** (`plan/concepts-vNN.md`, `plan/outline-vNN.md`): two or three pitches to
+   choose or merge, then a beat sheet with scenes, pages and the word budget.
+4. **Write and self-review** (`manuscript/vNN.md`, `checks/`): the draft is checked
+   against 23 [story rules](plugins/storybook-kit/skills/story-write/references/story-rules.md):
+   the brief's plot type, age-appropriate words and sentences, a child hero who
+   chooses and solves, progress beats for a journey, read-aloud rhythm with dialogue
+   and a refrain, no real fear, a kind resolution, a calm landing at bedtime, the
+   researched setting, original characters (an original creature when someone asks
+   for a Pokémon), public-domain sources for retellings, a visible action in every
+   scene, consistent names and facts, and the target length.
+5. **Approve**: the owner reads the full text; the approval is recorded in
+   `project.json` and every illustration stage checks it first.
+6. **Translate** (`manuscript/vNN.<lang>.md`): the same scenes, names, rhythm and
+   length in each other language, checked and approved.
+
+The scripts measure what can be measured:
+
+```sh
+# Word range for a 5-7 minute read-aloud in English and Russian
+python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py target --minutes 5-7 --language en ru
+# Is the brief complete and confirmed?
+python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py brief library/<book-id>
+# Scored rules checklist: words, read-aloud minutes, rules passed and failed
+python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py report library/<book-id> --write
+# Translation: scenes, word count, read-aloud ratio, names
+python3 plugins/storybook-kit/skills/story-write/scripts/story_check.py translation library/<book-id> --language ru
+# Record and check the owner's approval
+python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py record library/<book-id> --by owner
+python3 plugins/storybook-kit/skills/story-approve/scripts/approval.py check library/<book-id> --primary
+```
+
+The `report` reads the agent's verdicts for the rules a script cannot judge (does
+the hero solve the problem, is the ending calm) from
+`checks/manuscript-vNN.review.json` and exits 1 while any `must` rule fails. The
+approval stores a hash of the read-aloud words, so any later change to the text,
+including an edit in Studio, makes it stale.
 
 ## How it works
 
@@ -179,6 +236,9 @@ The [worked example](plugins/storybook-kit/skills/story-retro/references/example
 shows five typical failures: a lullaby written when the owner wanted a hiking
 adventure, a generic forest instead of a real trail, a style picked without asking,
 images made before the text was approved, and a translation made as a second book.
+The [known failure patterns](plugins/storybook-kit/skills/story-retro/references/retro-format.md#known-failure-patterns)
+add a sixth (a franchise creature requested by name) and name the story rule or gate
+that now prevents each.
 
 ## Verify a book
 
@@ -188,6 +248,11 @@ coverage, missing visual references, malformed catalog fields and exact image co
 ```sh
 python3 plugins/storybook-kit/skills/story-review/scripts/audit_project.py library/<book-id>
 ```
+
+It also reports the `approval` section: a stale or malformed manuscript approval
+fails the audit, and `--require-approval` fails on any text the owner has not
+approved (use it before publishing). A book without an approval only gets a warning
+when render receipts exist, so existing books pass as before.
 
 It prints a JSON report. A script that only needs the verdict adds `--quiet` (`-q`): it
 prints `audit passed: 0 problems` or `audit failed: N problems` and one
