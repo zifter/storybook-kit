@@ -266,6 +266,19 @@ class WorkflowTests(unittest.TestCase):
             },
         }
 
+    def test_strict_reference_audit_catches_a_broken_cast(self):
+        graph = self.graph_fixture()
+        self.write("cast.json", graph)
+        self.write("story.md", "# Story\n\n## S01\n\nA helps B.\n\n## S02\n\n[A](characters/a/gone.md) waits.")
+        quiet = self.cli("story-review", "audit_project.py", "--require-references", "--quiet")
+        self.assertEqual(quiet.returncode, 1)
+        self.assertIn("references: manuscript links a missing character card at line 9: characters/a/gone.md",
+                      quiet.stdout)
+        self.assertIn("references: S02: no visible or mentioned character and no 'reason' in the register",
+                      quiet.stdout)
+        # Without the strict flag the default audit result for existing books is unchanged.
+        self.assertEqual(self.cli("story-review", "audit_project.py", "--quiet").returncode, 0)
+
     def test_audit_marks_missing_and_fabricated_scenes(self):
         graph = self.graph_fixture()
         self.write("cast.json", graph)
@@ -473,6 +486,16 @@ class WorkflowTests(unittest.TestCase):
         self.assertEqual(
             [job["status"] for job in jobs()], ["retry_needed", "reconcile"]
         )
+        # A call with an unknown outcome is never resubmitted, even with --retry.
+        dry = self.cli("story-imagegen", "generate.py", "--backend", "command", "--command", "true",
+                       "--limit", "5", "--retry", "--dry-run")
+        self.assertEqual(dry.returncode, 0, dry.stderr)
+        report = json.loads(dry.stdout)
+        self.assertEqual(report["would_run"], ["one"])
+        self.assertIn({"id": "two", "status": "reconcile"}, report["skipped"])
+        done = self.cli("story-imagegen", "record_attempt.py", "two", "--reconciled", "no job in the provider log")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual([job["status"] for job in jobs()], ["retry_needed", "retry_needed"])
 
     def test_require_references_reports_missing_visible_state(self):
         graph = self.graph_fixture()
@@ -488,13 +511,12 @@ class WorkflowTests(unittest.TestCase):
             "story-review", "audit_project.py", "--require-references", "--quiet"
         )
         self.assertEqual(quiet.returncode, 1)
-        self.assertEqual(
-            quiet.stdout.splitlines(),
-            [
-                "audit failed: 1 problem",
-                "references: S01: a/default is visible without an art-book reference",
-            ],
-        )
+        lines = quiet.stdout.splitlines()
+        self.assertEqual(lines[0], f"audit failed: {len(lines) - 1} problems")
+        self.assertIn("references: S01: a/default is visible without an art-book reference", lines)
+        # A strict reference audit also wants a world register and a cast or reason per scene.
+        self.assertIn("references: no world register (artifacts.world): places, props and time of day "
+                      "are not checked", lines)
 
     def test_quiet_audit_prints_summary_and_problems_with_the_same_exit_code(self):
         graph = self.graph_fixture()

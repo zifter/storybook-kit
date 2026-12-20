@@ -10,7 +10,9 @@ behind every rewrite and regeneration, and proposes changes to the Kit's skills.
 **proposes** changes; it never edits another skill, the book's files or its
 selections. The only files it writes are in `library/<book-id>/retro/`.
 
-`<skill-dir>` is the folder that holds this SKILL.md.
+`<skill-dir>` is the folder that holds this SKILL.md. Its scripts need Python 3.11 or
+newer (`python3 --version`); on an older one they stop with a message naming a newer
+interpreter to use.
 
 ## Inputs
 
@@ -29,12 +31,19 @@ It is read-only and prints JSON: every version of the brief, manuscript (per
 language), references, art book, board and scene specs; board and review style
 choices; every render receipt per job with status, style and the selected attempt;
 Studio and art-book comments classified by stage; a dated event list; the current
-audit result; other books in the same library that look like this book in another
-language; and `signals`, counts per stage such as `manuscript_revisions`,
-`style_changed`, `scene_regenerations`, `text_feedback_after_renders`,
-`renders_before_approval` (generator calls before `manuscript_approval`, or with
-none) and `split_translation`. Add `--no-audit` to skip the audit and `--output <file>` to save
-it next to the report.
+audit result (`ran: false` with an `error` when the audit itself could not run, which
+is not a book problem); other books in the same library that look like this book in
+another language (`siblings`) or share its reader, real place or title and ID words
+(`related_books`, such as an abandoned first attempt); and `signals`, counts per
+stage such as `manuscript_revisions`, `style_changed`, `scene_regenerations`,
+`text_feedback_after_renders`, `renders_before_approval` (generator calls before
+`manuscript_approval`, or with none), `related_book` and `split_translation`. The
+events include `version:brief`, `version:manuscript` and `version:spec` entries from
+the files' modification times, so text changes can be placed among the renders; a
+copy or a checkout resets those times, so treat them as leads. Add `--no-audit` to
+skip the audit and `--output <file>` to save it next to the report. The timeline can
+hold private names (job IDs, comments, notes): keep a saved timeline out of anything
+shared, and leave the names out of the report.
 
 Signals are leads, not findings. Then read the files they point at, the notes,
 `story.md` and `review.md` if present, and for books made with the story pipeline
@@ -78,6 +87,11 @@ Write `library/<book-id>/retro/<YYYY-MM-DD>.md` in the
 ```sh
 python3 <skill-dir>/scripts/retro.py check library/<book-id>/retro/<date>.json
 ```
+
+It also checks that every evidence path exists in the book (relative to it,
+`../<other-book>/` for another book, `#<id>` ignored) and every proposal file exists
+in the Kit; a proposal for a new file sets `"new_file": true`. For a summary outside
+its book folder, add `--book library/<book-id>`.
 
 Never overwrite an earlier retro; a second one on the same day is `<date>-2.md`.
 Add nothing to `project.json`. Show the user the findings table and the proposals.

@@ -8,8 +8,20 @@ Backends:
   command    any local command; the template gets {prompt}, {output} and {inputs}
 
 The script never retries an attempt on its own: `reuse` jobs are skipped, and
-`retry_needed` or `reconcile` jobs run only with --retry.
+`retry_needed` jobs run only with --retry. A `reconcile` job (a call whose outcome is
+unknown) never runs here: resolve it first with record_attempt.py --image (it arrived)
+or --reconciled "<what was checked>" (it did not), so a lost submission is not paid twice.
 """
+
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
 
 import argparse
 import base64
@@ -165,7 +177,8 @@ def main():
     )
     parser.add_argument("--only", nargs="*", help="job IDs to run")
     parser.add_argument(
-        "--retry", action="store_true", help="also run retry_needed and reconcile jobs"
+        "--retry", action="store_true",
+        help="also run retry_needed jobs (reconcile jobs never run: resolve them with record_attempt.py)"
     )
     parser.add_argument("--dry-run", action="store_true")
     args = parser.parse_args()
@@ -185,7 +198,7 @@ def main():
         }
     except (OSError, ValueError, KeyError, TypeError) as error:
         parser.exit(1, f"Could not read the render plan: {error}\n")
-    runnable = {"ready"} | ({"retry_needed", "reconcile"} if args.retry else set())
+    runnable = {"ready"} | ({"retry_needed"} if args.retry else set())
     selected = [
         entry
         for entry in report["jobs"]

@@ -11,9 +11,11 @@ This stage turns planned jobs into images. It does not decide what to draw: the
 
 Every image waits for the [manuscript approval gate](../story-approve/SKILL.md#3-the-gate):
 before the first call for a book, run
-`python3 <skill-dir>/../story-approve/scripts/approval.py check <book> --primary` and stop
-on a non-zero exit. The style follows the owner's choice from the art book, never a
-default.
+`python3 <skill-dir>/../story-approve/scripts/approval.py check <book>` (every requested language) and stop
+on a non-zero exit. Before the first scene image, also run `approval.py check <book> --cast`:
+the owner approves the turnaround sheets and the height line-up before any scene is
+drawn. The style follows the owner's choice from the art book, never a default. The
+scripts need Python 3.11 or newer (`python3 --version`).
 
 ## 1. Pick the backend for this agent
 
@@ -38,7 +40,13 @@ If no backend is available, stop at the composed prompts, mark the scenes
   jobs it would run, the jobs over the limit and the jobs it skips (`reuse`,
   `missing_input`, `reconcile`, `retry_needed`).
 - Take `--limit` from the agreed budget in `story.md` minus what the receipts
-  under `renders/` already spent. Never raise it without the user's agreement.
+  under `renders/` already spent, and never more than the batch you will review
+  next; name that batch with `--only`. Never raise it without the user's agreement.
+- A `reconcile` job is a call whose outcome is unknown (`requested` or `unknown`). It
+  never runs again, not even with `--retry`: check the provider (a job list, a
+  download folder) and record the result with `record_attempt.py <book> <job>
+  --image <file>` if it arrived, or `--reconciled "<what you checked>"` if it did not;
+  only then can `--retry` run it.
 
 ## 3. Generate in small batches
 

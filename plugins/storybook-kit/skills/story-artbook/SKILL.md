@@ -1,6 +1,6 @@
 ---
 name: story-artbook
-description: Build an art book with visual studies and observable scene criteria for consistent illustrations across a story.
+description: Build an art book with visual studies, character turnaround sheets and a height line-up approved by the owner, and observable scene criteria for consistent illustrations across a story.
 ---
 
 # Build an art book
@@ -15,7 +15,57 @@ Put the actual images in a board or art-book view with short captions. Use linke
 
 Show at least one representative scene study before a full series. If the story mixes substantially different lighting or settings, add a second study that tests that difference. For style options on the same scene, hold the characters, story action and framing constant so the viewer can compare the medium and visual treatment. Show the options together at the same scale.
 
-Start the cast with one lineup image: all main characters side by side on a plain background, same ground line, in the chosen style. It fixes the style, the costumes and relative height in a single approved file. Crop each character's dedicated reference from it instead of generating them separately: the crops cost nothing and match exactly. Generate a separate card only for a state that the lineup does not show, using the lineup as its reference.
+## Cast turnarounds and line-up
+
+The cast is fixed and approved **before any scene is rendered** (a real lesson: the
+owner asked for the family's likeness after every scene was drawn, the text gained a
+person, and the family references were redone three times for height). Take the cast
+and the likeness from the confirmed brief (Cast, Likeness); if either is open, go
+back to the [brief](../story-brief/SKILL.md).
+
+1. **Turnaround sheet per character**, in the chosen style, on a plain background:
+   front, three-quarter left, three-quarter right, profile, back, and a face
+   close-up, all on one sheet at the same scale. It is the character's `character`
+   card on the [board](../story-workflow/references/artbook-board.md) and its
+   dedicated reference.
+2. **Likeness from photos.** When the brief's Likeness says a person is drawn from
+   photos, use the owner's photos as the generator's input from where the owner
+   keeps them. Never copy them into the book folder, a reference register, a render
+   receipt's inputs or any repository, and never describe private details. The
+   approved turnaround sheet carries the likeness from then on: every later render
+   uses the sheet, not the photos.
+3. **Expression sheet per main character** (every character visible in two scenes
+   or more), on-model with the turnaround sheet: eight to ten clearly different
+   emotions the story needs (for example happy, curious, proud, surprised, worried,
+   tired, sad, scared, determined, sleepy), each labelled, same face, hair and
+   clothes. It is a `character` card with the id `<character>-expressions`. A
+   turnaround sheet carries one expression; without this sheet every scene inherits
+   it (a real lesson: every character smiled the same smile in every scene).
+4. **Height line-up** made from the approved sheets: all main characters side by
+   side, front view, on one ground line with faint height marks, in the brief's
+   relative heights (or the owner's answer). It is a `scene` card with the id
+   `lineup` on the board. Crop nothing from it; the sheets stay the references.
+5. **Owner approval.** Show the sheets, the expression sheets and the line-up together
+   and ask for changes (face, hair, beard or moustache, clothes, height, an emotion
+   that reads wrong). Redo only what the owner names.
+   When the owner approves, record it:
+
+   ```sh
+   python3 <skill-dir>/../story-approve/scripts/approval.py record library/<book-id> --cast --by owner --note "<what the owner said>"
+   ```
+
+   It stores the SHA-256 of every character card's image (turnaround and expression
+   sheets) and the line-up in `cast_approval` in `project.json`, and warns about a
+   main character without an expression sheet. `approval.py check library/<book-id> --cast`
+   exits 0 only while the cards are unchanged; [render](../story-render/SKILL.md) and
+   [image generation](../story-imagegen/SKILL.md) check it before the first scene.
+   A new, changed or removed card makes it stale: show the change and record again.
+
+`<skill-dir>` is the folder that holds this SKILL.md; the scripts need Python 3.11 or
+newer. Generate a separate card only for a state the sheet does not show (a
+costume change), using the sheet as its reference.
+
+## The rest of the board
 
 Give every character in the [register](../story-workflow/references/characters.md) a dedicated reference and link its states to the relevant board cards. Give recurring places and props from the [world register](../story-workflow/references/world.md) a reference card when several scenes show them. Review that coverage before handing the board off for the full illustration series.
 

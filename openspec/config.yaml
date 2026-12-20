@@ -28,7 +28,8 @@ context: |
   the Kit's own formats. Its UI is in English.
   Regressions: python3 -B -m unittest discover -s tests -v
   Studio regressions: tests/studio (see README Development).
-  CI (GitHub Actions): unit tests on Python 3.11, Studio tests, openspec validate --all
+  CI (GitHub Actions): unit tests on Python 3.11, every script entry point on
+  Python 3.9 (must stop with the version message), Studio tests, openspec validate --all
   --strict, claude plugin validate --strict, gitleaks.
 
 rules:

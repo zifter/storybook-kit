@@ -1,7 +1,7 @@
 {
   "schema_version": 1,
   "id": "trail-hike-ru",
-  "title": "Тропой богини",
+  "title": "По тропе Чаячьей скалы",
   "language": "ru",
   "artifacts": {
     "manuscript": "manuscript/v01.md"

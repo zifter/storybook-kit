@@ -9,6 +9,16 @@ images themselves; a book with translations also gets edition.<lang>.json and
 index.<lang>.html per translation, sharing the same images.
 """
 
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
+
 import argparse
 import base64
 import json
@@ -21,6 +31,9 @@ from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 from project_files import LANGUAGE, project_path, read_project, translation, translations
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "story-write/scripts"))
+from story_text import COMMENT, manuscript_problems  # noqa: E402
 
 SCENE = re.compile(r"^## (S[0-9]+) \| (.+?) \| (.+)$", re.MULTILINE)
 LINK = re.compile(r"\[([^\[\]\n]+)\]\(([^()\s]+)\)")
@@ -150,7 +163,12 @@ def read_book(project_dir, preview=False, language=None):
     else:
         language = project.get("language")
     manuscript = project_path(root, manuscript_path)
-    source = reader_text(manuscript.read_text(encoding="utf-8-sig"), manuscript, root)
+    raw = manuscript.read_text(encoding="utf-8-sig").replace("\r\n", "\n")
+    structure = manuscript_problems(raw)
+    if structure:
+        raise ValueError(f"{manuscript_path}: " + "; ".join(structure))
+    # Editorial comments are never reader text: approval ignores them, so the edition does too.
+    source = reader_text(COMMENT.sub("", raw), manuscript, root)
     selected = scene_images(root, paths)
     intro, *parts = SCENE.split(source)
     if not parts:

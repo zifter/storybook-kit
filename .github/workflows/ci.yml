@@ -19,6 +19,28 @@ jobs:
       # 3.11 is the minimum the scripts support.
       - run: uv run --no-project --python 3.11 python -B -m unittest discover -s tests -v
 
+  old-python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      # Below 3.11 every script entry point must stop with the version message, not a traceback.
+      - run: |
+          status=0
+          for script in plugins/storybook-kit/skills/*/scripts/*.py plugins/storybook-kit/studio/studio.py; do
+            grep -q '__main__' "$script" || continue
+            if out=$(uv run --no-project --python 3.9 python -B "$script" --help 2>&1); then
+              echo "::error::$script ran on Python 3.9"; status=1
+            elif ! grep -q "needs Python 3.11 or newer" <<<"$out" || grep -q Traceback <<<"$out"; then
+              echo "::error::$script: $out"; status=1
+            else
+              echo "ok $script"
+            fi
+          done
+          exit $status
+
   studio:
     runs-on: ubuntu-latest
     steps:

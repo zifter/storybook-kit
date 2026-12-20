@@ -11,7 +11,9 @@ second book folder (a real lesson: two books were made instead of one multilingu
 book). Translate the approved primary text; a translation of an unapproved draft is
 redone when the draft changes.
 
-`<skill-dir>` is the folder that holds this SKILL.md.
+`<skill-dir>` is the folder that holds this SKILL.md. Its scripts need Python 3.11 or
+newer (`python3 --version`); on an older one they stop with a message naming a newer
+interpreter to use.
 
 ## 1. Prepare
 
@@ -28,7 +30,10 @@ redone when the draft changes.
 ## 2. Translate
 
 Write `manuscript/vNN.<lang>.md` next to the primary version it translates (same
-`vNN`). Keep:
+`vNN`). When a new primary version only adds character links or comments (its
+approval stays valid), the existing translation stays as it is, with its own `vNN`;
+when the primary's words change, translate the changed scenes into a new
+translation with the new primary's `vNN`. Keep:
 
 - the same `## S01 | Heading | Image description` headings with the same scene IDs in
   the same order; translate the heading and the image description;
@@ -47,6 +52,24 @@ Add or update the entry in `translations` (`language`, `title`, `summary`,
 
 ## 3. Check
 
+A count cannot judge meaning. Before the check, read the translation side by side
+with the primary and write the bilingual review
+`checks/manuscript-vNN.<lang>.review.json`:
+
+```json
+{
+  "manuscript": "manuscript/v02.ru.md",
+  "verdicts": {
+    "meaning": {"pass": true, "note": "every scene says the same; S03 keeps its question"},
+    "facts": {"pass": true, "note": "counts, objects and time of day as in the primary"},
+    "names": {"pass": true, "note": "forms from the brief, inflected"},
+    "boundaries": {"pass": true, "note": "the brief's Avoid list holds in this language"},
+    "rhythm": {"pass": true, "note": "the refrain is chantable"},
+    "landing": {"pass": true, "note": "the last scene slows down"}
+  }
+}
+```
+
 ```sh
 python3 <skill-dir>/../story-write/scripts/story_check.py translation library/<book-id> --language <tag> --write
 ```
@@ -58,8 +81,16 @@ target for the language, the read-aloud time is not within 0.8-1.25 of the prima
 sentences are too long for the age, the primary has dialogue and the translation
 has none, a name from the brief is missing from a scene where the primary has it or
 appears where the primary does not, or a capitalized look-alike of a name appears
-(`Глимм` for `Глим`). It warns when a scene's length drifts, the refrain is lost or a
-name has no form for the language. Fix and check again.
+(`Глимм` for `Глим`), a name the primary uses has no form for the language in the
+brief (write `Lev (ru: Lev)` when it stays the same), a heading or image
+description is copied from the primary untranslated, a scene is empty, or the
+bilingual review is missing, incomplete or failed. It warns when the word count is outside the target but within
+its 20% margin, a scene's length drifts, the refrain is lost, a name has no form for
+the language, a recurring name is not in the brief, or a word that only opens a
+sentence looks like a name ("Dead end?" next to `Dad`). Fix and check again: a
+failed report, or one for the same words, is replaced; a passing report for other
+words is not (make a new version). While correcting, run the check without
+`--write`.
 
 ## 4. Approve
 

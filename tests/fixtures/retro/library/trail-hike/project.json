@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "id": "trail-hike",
-  "title": "Up the Goddess Trail",
+  "title": "Up the Gull Rock Trail",
   "genre": "adventure",
   "age": "5-7",
   "language": "en",
-  "summary": "A family hikes a coastal trail in Cyprus and finds the way back after the path splits.",
+  "summary": "A family hikes a coastal trail on Cape Lumen and finds the way back after the path splits.",
   "artifacts": {
     "brief": "brief/v02.md",
     "manuscript": "manuscript/v03.md",

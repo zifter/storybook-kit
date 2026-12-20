@@ -12,16 +12,29 @@ Subcommands (all print JSON; the exit code is 1 when the check fails):
   report <book>                  scored rules checklist for the current manuscript
   translation <book> --language ru
                                   translation word count, scenes, names and rhythm
+  setting <book|setting.md>      setting research: sections, sources, 'Not here'
+  status <book>                  the story stage reached and the next step
 """
+
+import sys
+
+# Python version guard: stop with a clear message instead of a traceback.
+if sys.version_info < (3, 11):
+    sys.exit(
+        f"{__file__.replace(chr(92), '/').rsplit('/', 1)[-1]}: Storybook Kit needs Python 3.11 or newer; "
+        f"this is Python {sys.version.split()[0]} ({sys.executable}). Run it with a newer python3, "
+        "for example /opt/homebrew/bin/python3 or 'uv run --python 3.11 python <script>'."
+    )
 
 import argparse
 import hashlib
 import json
 import re
-import sys
 from pathlib import Path, PurePosixPath
 
 import story_text as st
+
+SKILLS = Path(__file__).resolve().parents[2]
 
 VERSIONED = re.compile(r"^v(\d+)\.md$")
 
@@ -76,6 +89,19 @@ class Book:
             return path
         return latest(self.root, folder, prefix)
 
+    def stale_pointer(self, key, folder, prefix=""):
+        """A problem when artifacts.<key> points at an older vNN than the newest file."""
+        pointer = self.artifacts.get(key)
+        newest = latest(self.root, folder, prefix)
+        if not isinstance(pointer, str) or newest is None:
+            return None
+        current = inside(self.root, pointer)
+        if current.parent == newest.parent and current != newest and re.match(
+                rf"^{re.escape(prefix)}v\d+\.md$", current.name) and current.name < newest.name:
+            return (f"artifacts.{key} points at {pointer}, but {rel(self.root, newest)} is newer: check that "
+                    f"file directly, then move the pointer")
+        return None
+
     def brief(self, wpm=None):
         path = self.artifact("brief", "brief")
         if path is None:
@@ -87,6 +113,25 @@ class Book:
         if path is None:
             return None, None
         return path, st.parse_outline(path.read_text(encoding="utf-8"))
+
+    def setting(self):
+        return self.artifact("setting", "references", "setting-")
+
+    def register_names(self):
+        """Character names and aliases from characters/index.json, if it exists."""
+        pointer = self.artifacts.get("characters")
+        path = inside(self.root, pointer) if isinstance(pointer, str) else self.root / "characters/index.json"
+        try:
+            data = json.loads(path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+        names = []
+        for character in data.get("characters", []) if isinstance(data, dict) else []:
+            if isinstance(character, dict):
+                for name in [character.get("name")] + list(character.get("aliases") or []):
+                    if isinstance(name, str) and name.strip():
+                        names.append(name.strip())
+        return names
 
     def age(self, brief):
         if brief and brief["reader_age"] is not None:
@@ -104,9 +149,40 @@ class Book:
 def target_for(brief, language, wpm=None):
     if not brief or not brief["read_aloud_minutes"]:
         return None
-    pace = st.wpm_for(language, wpm)
-    return {"wpm": pace, "minutes": brief["read_aloud_minutes"],
-            "words": st.target_words(brief["read_aloud_minutes"], pace)}
+    pace = st.wpm_for(language, wpm, brief.get("paces"))
+    words = st.target_words(brief["read_aloud_minutes"], pace)
+    return {"wpm": pace, "minutes": brief["read_aloud_minutes"], "words": words,
+            "limit": st.length_band(words)}
+
+
+def length_status(count, target):
+    """(R02 status, R25 status, note) for a word count against the target."""
+    low, high = target["words"]
+    limit_low, limit_high = target["limit"]
+    minutes = target["minutes"]
+    note = (f"{count} words, target {low}-{high} ({minutes[0]:g}-{minutes[1]:g} min at {target['wpm']} wpm)")
+    difference = st.length_note(count, target["words"], target["wpm"])
+    if difference:
+        note += f"; {difference}"
+    inside_limit = limit_low <= count <= limit_high
+    if difference:
+        note += (f", within the {st.LENGTH_TOLERANCE:.0%} margin ({limit_low}-{limit_high})" if inside_limit
+                 else f", beyond the {st.LENGTH_TOLERANCE:.0%} margin ({limit_low}-{limit_high})")
+    return ("pass" if inside_limit else "fail"), ("pass" if not difference else "fail"), note
+
+
+def names_note(report, names):
+    variants = [f"{v['scene']}: {v['found']} (expected {v['expected']})" for v in report["variants"]]
+    unlisted = [f"{u['name']} ({', '.join(u['scenes'])})" for u in report["unlisted"]]
+    parts = list(variants)
+    if unlisted:
+        parts.append("not in the brief's Names: " + ", ".join(unlisted))
+    if not parts:
+        parts.append(f"{len(names)} name(s) consistent")
+    possible = [f"{v['scene']}: {v['found']}" for v in report["possible_variants"]]
+    if possible:
+        parts.append("sentence-initial word(s) like a name, not counted: " + ", ".join(possible))
+    return "; ".join(parts)
 
 
 def check_name(path):
@@ -117,15 +193,14 @@ def check_name(path):
 # Rules report --------------------------------------------------------------
 
 
-def auto_rules(data, brief, target, outline, language):
+def auto_rules(data, brief, target, outline, language, register=()):
     results = {}
     if target is None:
-        results["R02"] = ("unscored", "no confirmed brief with a read-aloud time")
+        results["R02"] = results["R25"] = ("unscored", "no confirmed brief with a read-aloud time")
     else:
-        low, high = target["words"]
-        status = "pass" if low <= data["words"] <= high else "fail"
-        results["R02"] = (status, f"{data['words']} words, target {low}-{high} "
-                                  f"({target['minutes'][0]:g}-{target['minutes'][1]:g} min at {target['wpm']} wpm)")
+        limit, exact, note = length_status(data["words"], target)
+        results["R02"] = (limit, note)
+        results["R25"] = (exact, note)
     limits = data["sentence_limits"]
     results["R03"] = (
         "pass" if st.sentences_ok(data) else "fail",
@@ -134,22 +209,29 @@ def auto_rules(data, brief, target, outline, language):
     )
     results["R10"] = ("pass" if data["dialogue_paragraphs"] else "fail",
                       f"{data['dialogue_paragraphs']} dialogue paragraph(s)")
-    results["R11"] = ("pass" if data["refrains"] else "fail",
-                      "; ".join(data["refrains"][:3]) or "no repeated phrase")
+    repeated = data["refrains"][:3] + [f"call: {call}" for call in data["calls"][:3]]
+    results["R11"] = ("pass" if repeated else "fail", "; ".join(repeated) or "no repeated phrase or call")
     bad = [s["id"] or "(no scene heading)" for s in data["scenes"] if not s["id"] or not s["image"]]
-    results["R19"] = ("pass" if data["scenes"] and not bad else "fail",
-                      f"{len(data['scenes'])} scene(s)" + (f"; missing: {', '.join(bad)}" if bad else ""))
+    structure = data.get("_structure", [])
+    results["R19"] = ("pass" if data["scenes"] and not bad and not structure else "fail",
+                      f"{len(data['scenes'])} scene(s)" + (f"; missing: {', '.join(bad)}" if bad else "")
+                      + ("; " + "; ".join(structure) if structure else ""))
     if brief is None:
         results["R21"] = ("unscored", "no brief with Names")
     else:
         names = [entry["name"] for entry in brief["names"]]
-        report = st.name_report(data["_scenes"], names, language)
+        names += [name for name in register if name not in names]
+        fields = brief["fields"]
+        known = [fields.get(key, "") for key in ("Real places", "Setting", "Companions", "Cast", "Real people")]
+        report = st.name_report(data["_scenes"], names, language, known)
         absent = [name for name, where in report["scenes"].items() if not where]
-        variants = [f"{v['scene']}: {v['found']} (expected {v['expected']})" for v in report["variants"]]
-        note = "; ".join(variants) or f"{len(names)} name(s) consistent"
+        note = names_note(report, names)
+        brief_names = [entry["name"] for entry in brief["names"]]
+        absent = [name for name in absent if name in brief_names]
         if absent:
-            note += f"; not in the text: {', '.join(absent)}"
-        results["R21"] = ("fail" if variants else "pass", note)
+            note += f"; in the brief's Names but not in the text: {', '.join(absent)} (renamed, or remove it " \
+                    "from a new brief version)"
+        results["R21"] = ("fail" if report["variants"] or report["unlisted"] or absent else "pass", note)
     if outline is not None:
         written = {s["id"]: s["words"] for s in data["scenes"]}
         off = []
@@ -180,6 +262,7 @@ def report(book, manuscript=None, review=None, wpm=None):
     text = path.read_text(encoding="utf-8")
     data = st.stats(text, language, book.age(brief), wpm)
     data["_scenes"] = st.parse_manuscript(text)["scenes"]
+    data["_structure"] = st.manuscript_problems(text)
     target = target_for(brief, language, wpm)
     if target:
         data["target_words"] = target["words"]
@@ -192,39 +275,86 @@ def report(book, manuscript=None, review=None, wpm=None):
     if outline is not None:
         applies.add("outline")
     review_path = inside(root, review) if review else root / "checks" / f"{check_name(path)}.review.json"
-    verdicts, review_note = {}, None
+    verdicts, review_note, review_problems, reviewed = {}, None, [], {}
     if review_path.is_file():
         reviewed = read_json(review_path)
-        if reviewed.get("manuscript") not in (None, rel(root, path)):
+        if not isinstance(reviewed, dict):
+            review_problems.append("the review must be a JSON object")
+            reviewed = {}
+        if not isinstance(reviewed.get("manuscript"), str):
+            review_note = "the review names no manuscript"
+            review_problems.append(f"manuscript: name the reviewed text, \"{rel(root, path)}\"")
+        elif reviewed["manuscript"] != rel(root, path):
             review_note = f"review is for {reviewed.get('manuscript')}, not {rel(root, path)}"
+            review_problems.append(review_note)
         else:
             verdicts = reviewed.get("verdicts") or {}
+            if not isinstance(verdicts, dict):
+                review_problems.append("verdicts must be an object keyed by rule ID")
+                verdicts = {}
+        if review_note:
+            reviewed = {}
     else:
         review_note = f"no review file {rel(root, review_path) if review_path.is_relative_to(root) else review_path}"
-    automatic = auto_rules(data, brief, target, outline, language)
+    automatic = auto_rules(data, brief, target, outline, language, book.register_names())
+    all_rules = st.load_rules()
+    ids = {rule["id"]: rule for rule in all_rules}
+    for key, verdict in verdicts.items():
+        if key not in ids:
+            review_problems.append(f"verdicts.{key}: no such rule")
+        elif not isinstance(verdict, dict) or not isinstance(verdict.get("pass"), bool):
+            review_problems.append(f"verdicts.{key}: expected {{\"pass\": true|false, \"note\": \"...\"}}")
+        elif not str(verdict.get("note", "")).strip():
+            review_problems.append(f"verdicts.{key}: a verdict needs a note that names the scene")
+    overrides = {}
+    requested = reviewed.get("overrides") or {}
+    if not isinstance(requested, dict):
+        review_problems.append("overrides must be an object keyed by rule ID")
+        requested = {}
+    for key, override in requested.items():
+        rule = ids.get(key)
+        if rule is None or rule["check"] != "auto":
+            review_problems.append(f"overrides.{key}: only an auto rule can be overridden by the owner")
+        elif not isinstance(override, dict) or not str(override.get("note", "")).strip() \
+                or not str(override.get("by", "")).strip():
+            review_problems.append(f"overrides.{key}: expected {{\"by\": \"owner\", \"note\": \"what the owner said\"}}")
+        else:
+            overrides[key] = override
     rules = []
-    for rule in st.load_rules():
+    for rule in all_rules:
         entry = {key: rule[key] for key in ("id", "key", "title", "check", "severity")}
         if rule["applies"] not in applies:
             entry.update(status="n/a", note=f"applies to {rule['applies']} stories")
         elif rule["check"] == "auto":
             entry["status"], entry["note"] = automatic.get(rule["id"], ("unscored", "not measured"))
+            override = overrides.get(rule["id"])
+            if override and entry["status"] == "fail":
+                entry.update(status="override", note=f"{entry['note']}; overridden by {override['by']}: "
+                                                     f"{override['note']}")
         else:
             verdict = verdicts.get(rule["id"])
-            if isinstance(verdict, dict) and isinstance(verdict.get("pass"), bool):
-                entry.update(status="pass" if verdict["pass"] else "fail", note=str(verdict.get("note", "")))
+            if isinstance(verdict, dict) and isinstance(verdict.get("pass"), bool) \
+                    and str(verdict.get("note", "")).strip():
+                entry.update(status="pass" if verdict["pass"] else "fail", note=str(verdict["note"]))
+            elif verdict is not None and review_note is None:
+                entry.update(status="unscored", note="malformed verdict: see review_problems")
             else:
                 entry.update(status="unscored", note=review_note or "no verdict in the review")
         rules.append(entry)
     applicable = [r for r in rules if r["status"] != "n/a"]
     passed = [r["id"] for r in applicable if r["status"] == "pass"]
-    must_failed = [r["id"] for r in applicable if r["severity"] == "must" and r["status"] != "pass"]
-    should_failed = [r["id"] for r in applicable if r["severity"] == "should" and r["status"] != "pass"]
+    overridden = [r["id"] for r in applicable if r["status"] == "override"]
+    failing = ("pass", "override")
+    must_failed = [r["id"] for r in applicable if r["severity"] == "must" and r["status"] not in failing]
+    should_failed = [r["id"] for r in applicable if r["severity"] == "should" and r["status"] not in failing]
     data.pop("_scenes")
+    data.pop("_structure")
+    prerequisites = readiness(book, brief, brief_path, outline, outline_path, data)
     return {
         "schema_version": 1,
         "manuscript": rel(root, path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "text_sha256": st.words_digest(text),
         "language": language,
         "brief": rel(root, brief_path) if brief_path else None,
         "brief_ok": brief["ok"] if brief else False,
@@ -233,14 +363,72 @@ def report(book, manuscript=None, review=None, wpm=None):
         "applies": sorted(applies),
         "stats": data,
         "rules": rules,
+        "review_problems": review_problems,
+        "prerequisites": prerequisites,
+        "inputs": inputs_of(root, path, brief_path, outline_path, book.setting(),
+                            book.artifact("concepts", "plan", "concepts-"),
+                            review_path if review_path.is_file() else None),
         "score": {
             "passed": len(passed),
             "applicable": len(applicable),
             "must_failed": must_failed,
             "should_failed": should_failed,
+            "overridden": overridden,
         },
-        "ok": not must_failed,
+        "ok": not must_failed and not prerequisites,
     }
+
+
+def file_digest(path):
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def inputs_of(root, manuscript, brief, outline, setting, concepts, review):
+    """The files a report was made from, with their hashes, so a later change to any
+    of them makes the report stale for the approval and the audit."""
+    found = {"manuscript": manuscript, "brief": brief, "outline": outline, "setting": setting,
+             "concepts": concepts, "review": review, "rules": st.RULES}
+    return {key: {"path": rel(root, path) if path.is_relative_to(root) else "story-rules.json",
+                  "sha256": file_digest(path)}
+            for key, path in found.items() if path is not None and path.is_file()}
+
+
+def readiness(book, brief, brief_path, outline, outline_path, data):
+    """What a new story needs before the owner sees it, beside the rule score."""
+    problems = []
+    if brief is None:
+        return ["no brief: confirm one with story-brief first"]
+    if not brief["ok"]:
+        problems.append(f"brief {rel(book.root, brief_path)} is not confirmed: " + "; ".join(brief["problems"][:3]))
+    stale = book.stale_pointer("brief", "brief")
+    if stale:
+        problems.append(stale)
+    if brief.get("text_mode") == "supplied":
+        return problems
+    if "real-place" in brief["applies"]:
+        found = book.setting()
+        if found is None:
+            problems.append("the brief names a real place, but there is no setting research")
+        else:
+            checked = st.parse_setting(found.read_text(encoding="utf-8"))
+            problems += [f"{rel(book.root, found)}: {p}" for p in checked["problems"]]
+    concepts = book.artifact("concepts", "plan", "concepts-")
+    if concepts is None:
+        problems.append("no concepts: the owner chooses a concept in story-plan")
+    elif not (st.section(concepts.read_text(encoding="utf-8"), "Choice") or "").strip():
+        problems.append(f"{rel(book.root, concepts)} records no ## Choice")
+    if outline is None:
+        problems.append("no outline (plan/outline-vNN.md)")
+    else:
+        problems += [f"{rel(book.root, outline_path)}: {p}" for p in outline["problems"]]
+        stale = book.stale_pointer("outline", "plan", "outline-")
+        if stale:
+            problems.append(stale)
+        planned = [row["scene"] for row in outline["rows"]]
+        written = [scene["id"] for scene in data["scenes"]]
+        if planned != written:
+            problems.append(f"scenes {' '.join(written)} differ from the outline's {' '.join(planned)}")
+    return problems
 
 
 def report_markdown(data):
@@ -251,12 +439,19 @@ def report_markdown(data):
         "",
         f"- Score: {data['score']['passed']}/{data['score']['applicable']} rules passed; "
         f"must failed: {', '.join(data['score']['must_failed']) or 'none'}; "
-        f"should failed: {', '.join(data['score']['should_failed']) or 'none'}",
+        f"should failed: {', '.join(data['score']['should_failed']) or 'none'}"
+        + (f"; owner overrides: {', '.join(data['score']['overridden'])}" if data["score"]["overridden"] else ""),
         f"- Words: {stats['words']}" + (f" (target {target[0]}-{target[1]})" if target else ""),
         f"- Read-aloud: about {stats['minutes']:g} min at {stats['wpm']} words per minute",
         f"- Sentences: {stats['sentences']}, average {stats['average_sentence_words']} words, "
         f"longest {stats['longest_sentence_words']}",
         f"- Result: {'ready to show for approval' if data['ok'] else 'revise before approval'}",
+    ]
+    if data["review_problems"]:
+        lines += ["- Review file problems: " + "; ".join(data["review_problems"])]
+    if data["prerequisites"]:
+        lines += ["- Not ready: " + "; ".join(data["prerequisites"])]
+    lines += [
         "",
         "| Rule | Severity | Status | Note |",
         "| --- | --- | --- | --- |",
@@ -279,12 +474,13 @@ def translation(book, language, wpm=None):
         if not item.is_file():
             raise CheckError(f"manuscript {rel(root, item)!r} does not exist")
     brief_path, brief = book.brief(wpm)
+    paces = brief.get("paces") if brief else None
     age = book.age(brief)
     primary_language = book.project.get("language")
     primary_text = primary_path.read_text(encoding="utf-8")
     text = path.read_text(encoding="utf-8")
-    source = st.stats(primary_text, primary_language, age, wpm)
-    data = st.stats(text, language, age, wpm)
+    source = st.stats(primary_text, primary_language, age, st.wpm_for(primary_language, wpm, paces))
+    data = st.stats(text, language, age, st.wpm_for(language, wpm, paces))
     problems, warnings = [], []
     source_ids = [s["id"] for s in source["scenes"]]
     ids = [s["id"] for s in data["scenes"]]
@@ -295,8 +491,13 @@ def translation(book, language, wpm=None):
         warnings.append("no confirmed brief with a read-aloud time: length checked against the primary only")
     else:
         low, high = target["words"]
-        if not low <= data["words"] <= high:
-            problems.append(f"{data['words']} words, target {low}-{high} for {language}")
+        limit, exact, _ = length_status(data["words"], target)
+        difference = st.length_note(data["words"], target["words"], target["wpm"])
+        if limit == "fail":
+            problems.append(f"{data['words']} words, target {low}-{high} for {language}: {difference}, "
+                            f"beyond the {st.LENGTH_TOLERANCE:.0%} margin")
+        elif exact == "fail":
+            warnings.append(f"{data['words']} words, target {low}-{high} for {language}: {difference}")
     ratio = data["minutes"] / source["minutes"] if source["minutes"] else 0
     if not 0.8 <= ratio <= 1.25:
         problems.append(f"read-aloud time {data['minutes']:g} min is {ratio:.2f} of the primary "
@@ -306,12 +507,18 @@ def translation(book, language, wpm=None):
         original = by_id.get(scene["id"])
         if not original or not original["words"]:
             continue
-        mine = scene["words"] / st.wpm_for(language, wpm)
-        theirs = original["words"] / st.wpm_for(primary_language, wpm)
+        mine = scene["words"] / st.wpm_for(language, wpm, paces)
+        theirs = original["words"] / st.wpm_for(primary_language, wpm, paces)
         if not 0.67 <= mine / theirs <= 1.5:
             warnings.append(f"{scene['id']}: read-aloud time {mine / theirs:.2f} of the primary")
         if original["image"] and not scene["image"]:
             problems.append(f"{scene['id']}: image description not translated")
+        if language != primary_language:
+            for field, label in (("image", "image description"), ("heading", "heading")):
+                if original[field] and scene[field].strip().lower() == original[field].strip().lower():
+                    problems.append(f"{scene['id']}: {label} copied from the primary, not translated")
+        if original["words"] and not scene["words"]:
+            problems.append(f"{scene['id']}: the scene has no text")
     if not st.sentences_ok(data):
         problems.append(
             f"sentences: average {data['average_sentence_words']} (limit {data['sentence_limits']['average']}), "
@@ -333,7 +540,8 @@ def translation(book, language, wpm=None):
             name = entry_name["name"]
             if not form:
                 if found_primary[name]:
-                    warnings.append(f"Names: no {language} form for {name} in the brief")
+                    problems.append(f"Names: no {language} form for {name} in the brief (write "
+                                    f"'{name} ({language}: {name})' when it stays the same)")
                 continue
             want, have = found_primary[name], found["scenes"].get(form, [])
             names.append({"name": name, "form": form, "primary_scenes": want, "scenes": have})
@@ -342,15 +550,31 @@ def translation(book, language, wpm=None):
                                 f"translation scenes {' '.join(have) or '-'}")
         for variant in found["variants"]:
             problems.append(f"{variant['scene']}: {variant['found']} looks like {variant['expected']}")
+        for variant in found["possible_variants"]:
+            warnings.append(f"{variant['scene']}: {variant['found']} opens a sentence and looks like "
+                            f"{variant['expected']}; check it is an ordinary word")
+        known = [brief["fields"].get(key, "") for key in ("Real places", "Setting", "Companions", "Cast")]
+        listed = [f for f in forms if f] + [n["name"] for n in brief["names"]]
+        others = st.name_report(scenes, listed, language, known)["unlisted"]
+        for item in others:
+            warnings.append(f"{item['name']} ({', '.join(item['scenes'])}) is not in the brief's Names: "
+                            f"add it with its {language} form")
     else:
         warnings.append("no brief: names not checked")
+    review_problems, review_path = translation_review(root, path, language)
+    problems += review_problems
+    structure = st.manuscript_problems(text)
+    problems += [f"structure: {item}" for item in structure]
     return {
         "schema_version": 1,
         "language": language,
+        "review": rel(root, review_path) if review_path.is_file() else None,
         "manuscript": rel(root, path),
         "sha256": hashlib.sha256(path.read_bytes()).hexdigest(),
+        "text_sha256": st.words_digest(text),
         "primary": {"language": primary_language, "manuscript": rel(root, primary_path),
-                    "words": source["words"], "minutes": source["minutes"]},
+                    "words": source["words"], "minutes": source["minutes"],
+                    "text_sha256": st.words_digest(primary_text)},
         "brief": rel(root, brief_path) if brief_path else None,
         "words": data["words"],
         "minutes": data["minutes"],
@@ -363,6 +587,31 @@ def translation(book, language, wpm=None):
         "warnings": warnings,
         "ok": not problems,
     }
+
+
+TRANSLATION_REVIEW = ("meaning", "facts", "names", "boundaries", "rhythm", "landing")
+
+
+def translation_review(root, path, language):
+    """The bilingual review a count cannot replace: checks/manuscript-vNN.<lang>.review.json
+    with a verdict and note for meaning, facts, names, boundaries, rhythm and landing."""
+    review_path = root / "checks" / f"{check_name(path)}.review.json"
+    if not review_path.is_file():
+        return [f"no bilingual review {rel(root, review_path)} (verdicts for {', '.join(TRANSLATION_REVIEW)})"], \
+            review_path
+    reviewed = read_json(review_path)
+    problems = []
+    if not isinstance(reviewed, dict) or reviewed.get("manuscript") != rel(root, path):
+        return [f"{rel(root, review_path)} is not a review of {rel(root, path)}"], review_path
+    verdicts = reviewed.get("verdicts") if isinstance(reviewed.get("verdicts"), dict) else {}
+    for key in TRANSLATION_REVIEW:
+        verdict = verdicts.get(key)
+        if not isinstance(verdict, dict) or not isinstance(verdict.get("pass"), bool) \
+                or not str(verdict.get("note", "")).strip():
+            problems.append(f"review: no verdict with a note for {key}")
+        elif not verdict["pass"]:
+            problems.append(f"review: {key} failed: {verdict['note']}")
+    return problems, review_path
 
 
 def translation_markdown(data):
@@ -382,19 +631,153 @@ def translation_markdown(data):
 
 
 def write_once(root, name, data, markdown):
+    """Write checks/<name>.json and .md. An existing report is replaced only when it was
+    made for the same manuscript bytes (a verdict changed, not the text)."""
     folder = root / "checks"
     targets = [folder / f"{name}.json", folder / f"{name}.md"]
-    for target in targets:
-        if target.exists():
-            raise CheckError(f"{rel(root, target)} exists and is never overwritten; "
+    if any(target.exists() for target in targets):
+        try:
+            previous = json.loads(targets[0].read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = None
+        if not isinstance(previous, dict) or (previous.get("sha256") != data["sha256"] and previous.get("ok")):
+            raise CheckError(f"{rel(root, targets[0])} exists for another text and is never overwritten; "
                              "check a new manuscript version instead")
+        data["replaced"] = True
     folder.mkdir(exist_ok=True)
     targets[0].write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     targets[1].write_text(markdown, encoding="utf-8")
     return [rel(root, target) for target in targets]
 
 
+# Setting and status --------------------------------------------------------
+
+
+def setting(book_or_file):
+    path = Path(book_or_file)
+    if path.is_dir():
+        book = Book(path)
+        found = book.setting()
+        if found is None:
+            raise CheckError(f"{path} has no setting research (artifacts.setting or references/setting-vNN.md)")
+        path = found
+    elif not path.is_file():
+        raise CheckError(f"{path} does not exist")
+    return {"setting": str(path), **st.parse_setting(path.read_text(encoding="utf-8"))}
+
+
+def stage(name, status, detail, skill):
+    return {"stage": name, "status": status, "detail": detail, "skill": skill}
+
+
+def status(book, wpm=None):
+    """Which story and illustration stages a book has reached, and the next step."""
+    sys.path.insert(0, str(SKILLS / "story-review/scripts"))
+    sys.path.insert(0, str(SKILLS / "story-approve/scripts"))
+    import approval  # noqa: PLC0415
+
+    root, project, artifacts = book.root, book.project, book.artifacts
+    stages = []
+    brief_pointer = artifacts.get("brief")
+    legacy = (isinstance(brief_pointer, str) and not brief_pointer.startswith("brief/")) or (
+        brief_pointer is None and not (root / "brief").is_dir()
+        and (isinstance(artifacts.get("manuscript"), str) or (root / "renders").is_dir())
+    )
+    try:
+        brief_path, brief = book.brief(wpm)
+    except CheckError as error:
+        brief_path, brief = None, None
+        stages.append(stage("brief", "missing", str(error), "story-brief"))
+    if brief_path is not None and not brief_path.as_posix().split("/")[-2] == "brief":
+        brief = None
+    if not stages:
+        if brief is None:
+            stages.append(stage("brief", "missing", "no brief/vNN.md" + (
+                f" (artifacts.brief is {brief_pointer!r}, a pre-0.8.0 note)" if legacy else ""), "story-brief"))
+        elif not brief["ok"]:
+            stages.append(stage("brief", "open", "; ".join(brief["problems"][:3]), "story-brief"))
+        else:
+            stages.append(stage("brief", "done", rel(root, brief_path), "story-brief"))
+    manuscript = artifacts.get("manuscript")
+    has_text = isinstance(manuscript, str) and (root / manuscript).is_file()
+    if brief and "real-place" in brief["applies"]:
+        found = book.setting()
+        stages.append(stage("research", "done" if found else "missing",
+                            rel(root, found) if found else "Real places names a place", "story-research"))
+    elif brief:
+        stages.append(stage("research", "n/a", "no real place in the brief", "story-research"))
+    _, outline = book.outline()
+    concepts = book.artifact("concepts", "plan", "concepts-")
+    if outline is not None and concepts is not None:
+        stages.append(stage("plan", "done", "concepts and outline", "story-plan"))
+    elif has_text and (legacy or outline is None):
+        stages.append(stage("plan", "skipped", "a manuscript exists; plan again only when the text changes",
+                            "story-plan"))
+    else:
+        stages.append(stage("plan", "missing", "concepts" if concepts is None else "outline", "story-plan"))
+    if not has_text:
+        stages.append(stage("write", "missing", "no artifacts.manuscript", "story-write"))
+    else:
+        path = root / manuscript
+        report_path = root / "checks" / f"{check_name(path)}.json"
+        try:
+            previous = json.loads(report_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            previous = None
+        if not isinstance(previous, dict) or previous.get("sha256") != hashlib.sha256(path.read_bytes()).hexdigest():
+            stages.append(stage("write", "unchecked", f"no check report for {manuscript}: run report --write",
+                                "story-write"))
+        elif not previous.get("ok"):
+            stages.append(stage("write", "failing", "must failed: " + ", ".join(
+                previous.get("score", {}).get("must_failed", [])), "story-write"))
+        else:
+            stages.append(stage("write", "done", rel(root, report_path), "story-write"))
+    texts = approval.states(root, project)
+    primary = texts[0] if texts else {"status": "missing"}
+    stages.append(stage("approve", "done" if primary["status"] == "approved" else primary["status"],
+                        primary.get("problem") or primary.get("manuscript") or "", "story-approve"))
+    wanted = brief["languages"][1:] if brief else []
+    listed = {t["language"]: t for t in texts[1:]}
+    missing = [language for language in wanted if language not in listed]
+    pending = [f"{t['language']}: {t['status']}" for t in texts[1:] if t["status"] != "approved"]
+    if not wanted and not listed:
+        stages.append(stage("translate", "n/a", "one language", "story-translate"))
+    elif missing or pending:
+        stages.append(stage("translate", "open", "; ".join([f"{m}: no translation" for m in missing] + pending),
+                            "story-translate"))
+    else:
+        stages.append(stage("translate", "done", ", ".join(listed), "story-translate"))
+    board = artifacts.get("artbook_board")
+    cast = approval.cast_state(root, project) if board else {"status": "missing", "problem": None}
+    if not board:
+        detail = "no art-book board: turnaround sheets and a height line-up, approved before scenes"
+    else:
+        detail = cast.get("problem") or "record it with approval.py record --cast"
+    stages.append(stage("cast", "done" if cast["status"] == "approved" else cast["status"],
+                        board if cast["status"] == "approved" else detail, "story-artbook"))
+    renders = sorted((root / "renders").glob("*/attempts/*.json"))
+    stages.append(stage("illustrate", "started" if renders else "not started",
+                        f"{len(renders)} render receipt(s)", "story-render"))
+    blocking = next((s for s in stages if s["status"] not in ("done", "n/a", "skipped", "started")), None)
+    step = f"{blocking['stage']}: {blocking['detail']} ({blocking['skill']})" if blocking else \
+        "review: check the renders and build the edition (story-review)"
+    if legacy:
+        step += "; this book predates the story pipeline: follow the legacy-book route in story-workflow"
+    return {"book": project.get("id", root.name), "legacy": legacy, "stages": stages, "next": step,
+            "ok": blocking is None}
+
+
 # CLI -----------------------------------------------------------------------
+
+
+def positive(value):
+    try:
+        number = int(value)
+    except ValueError:
+        number = 0
+    if number <= 0:
+        raise argparse.ArgumentTypeError("expected a positive whole number")
+    return number
 
 
 def minutes_range(value):
@@ -406,7 +789,8 @@ def minutes_range(value):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    parser.add_argument("--wpm", type=int, help="read-aloud words per minute for every language")
+    parser.add_argument("--wpm", type=positive, help="read-aloud words per minute for every language "
+                        "(before the subcommand: story_check.py --wpm 110 report <book>)")
     sub = parser.add_subparsers(dest="command", required=True)
     brief = sub.add_parser("brief", help="check that the brief is complete and confirmed")
     brief.add_argument("path", type=Path, help="book directory or brief file")
@@ -428,6 +812,10 @@ def main():
     trans.add_argument("book", type=Path)
     trans.add_argument("--language", required=True)
     trans.add_argument("--write", action="store_true", help="also write checks/manuscript-vNN.<lang>.json and .md")
+    sett = sub.add_parser("setting", help="check the setting research of a real place")
+    sett.add_argument("path", type=Path, help="book directory or setting file")
+    stat = sub.add_parser("status", help="the stage a book has reached and the next step")
+    stat.add_argument("book", type=Path)
     args = parser.parse_args()
     try:
         if args.command == "brief":
@@ -462,13 +850,26 @@ def main():
             language = book.project.get("language")
             total = sum(row["words"] for row in data["rows"])
             target = target_for(brief, language, args.wpm)
-            if target and not target["words"][0] <= total <= target["words"][1]:
+            if target and not target["limit"][0] <= total <= target["limit"][1]:
                 data["problems"].append(f"budget {total} words is outside the target "
-                                        f"{target['words'][0]}-{target['words'][1]}")
+                                        f"{target['words'][0]}-{target['words'][1]} by more than "
+                                        f"{st.LENGTH_TOLERANCE:.0%} ({target['limit'][0]}-{target['limit'][1]})")
+            elif target and not target["words"][0] <= total <= target["words"][1]:
+                data.setdefault("warnings", []).append(
+                    f"budget {total} words is outside the target {target['words'][0]}-{target['words'][1]}: "
+                    + st.length_note(total, target["words"], target["wpm"]))
             data = {"outline": rel(book.root, path), "total_words": total,
                     "target_words": target["words"] if target else None, **data,
                     "ok": not data["problems"]}
+            if data.get("cover") is None:
+                data.setdefault("warnings", []).append("no Cover row: plan the cover as its own row")
             ok = data["ok"]
+        elif args.command == "setting":
+            data = setting(args.path)
+            ok = data["ok"]
+        elif args.command == "status":
+            data = status(Book(args.book), args.wpm)
+            ok = True
         elif args.command == "report":
             book = Book(args.book)
             data = report(book, args.manuscript, args.review, args.wpm)

@@ -6,7 +6,8 @@ personal data. It reproduces five process failures from earlier book attempts:
 1. The brief was read as a lullaby/song; the owner wanted a hiking adventure
    (intake did not confirm genre and plot type).
 2. The story was set in a generic pine forest; the owner meant a real trail,
-   Genesis Aphrodite's Trail in Cyprus (no real-location reference step).
+   the Gull Rock Trail on Cape Lumen, a place invented for this fixture (no
+   real-location reference step).
 3. A pencil style was chosen without asking and was replaced by the owner's
    reference image (no style-intake step).
 4. Images were generated before the owner saw the text (no text approval gate).
